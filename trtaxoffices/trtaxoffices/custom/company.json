@@ -1,0 +1,21 @@
+{
+ "custom_fields": [
+  {
+   "dt": "Company",
+   "fieldname": "vergi_dairesi",
+   "fieldtype": "Link",
+   "label": "Vergi Dairesi",
+   "options": "TR Tax Offices",
+   "insert_after": "tax_id",
+   "module": "Trtaxoffices",
+   "name": "Company-vergi_dairesi",
+   "doctype": "Custom Field",
+   "modified": "2026-11-28 00:00:00"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Company",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
