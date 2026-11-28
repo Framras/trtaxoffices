@@ -25,5 +25,14 @@
   "name": "V.D.",
   "tax_office_type": "VERGİ DAİRESİ",
   "type_abbreviation": "V.D."
+ },
+ {
+  "country_name": "Turkey",
+  "docstatus": 0,
+  "doctype": "TR Tax Office Type",
+  "modified": "2026-06-18 00:00:00",
+  "name": "Defterdarlığı",
+  "tax_office_type": "Defterdarlık",
+  "type_abbreviation": "Defterdarlığı"
  }
 ]
