@@ -47,7 +47,7 @@
    "modified_by": "Administrator",
    "module": "Trtaxoffices",
    "name": "Sales Invoice-custom_fatura_no",
-   "no_copy": 0,
+   "no_copy": 1,
    "non_negative": 0,
    "options": null,
    "owner": "Administrator",
