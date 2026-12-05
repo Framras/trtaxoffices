@@ -21,6 +21,8 @@ users' settings on every migrate.
 - **Out of Standard** and **Merged Into** are ours: when GİB closes or merges an office, the next
   update sets them on every site.
 - Forms offer only offices with neither flag.
+- Customers, Suppliers, Leads and Companies on a merged office are moved to the office it was
+  merged into (through a chain of mergers, to the last one) by the same update.
 
 Records are never renamed or deleted, so submitted invoices keep the office they were issued with
 (`Sales Invoice.vergi_dairesi` is a text copy).
