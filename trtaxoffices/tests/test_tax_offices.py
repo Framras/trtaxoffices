@@ -41,6 +41,7 @@ class TestSync(UnitTestCase):
 
 		with (
 			patch.object(tax_offices, "_sync_types"),
+			patch.object(tax_offices, "move_parties"),
 			patch.object(tax_offices, "shipped", side_effect=lambda file: data if file == "tr_tax_offices.json" else []),
 			patch.object(tax_offices.frappe, "get_all", return_value=[frappe._dict(row) for row in stored]),
 			patch.object(tax_offices.frappe, "get_doc", side_effect=get_doc),
@@ -78,6 +79,74 @@ class TestSync(UnitTestCase):
 		calls, inserted = self.run_sync(data, stored)
 		self.assertEqual(inserted, ["Yeni V.D. (İZMİR)"])  # İstiklal is the stored İstiklâl, as in MariaDB
 		self.assertEqual(calls, [])
+
+
+class TestMoveParties(UnitTestCase):
+	MERGED = {"Eski V.D.": "Ara V.D.", "Ara V.D.": "Yeni V.D.", "Döngü A": "Döngü B", "Döngü B": "Döngü A"}
+
+	def run_move(self, parties):
+		"""Move ``parties`` ({(doctype, field): [office, ...]}); return the updates (doctype, old, new)."""
+		updates = []
+
+		def get_all(doctype, filters=None, **kwargs):
+			if doctype == tax_offices.OFFICE:
+				return [list(pair) for pair in self.MERGED.items()]
+			field = next(iter(filters))
+			return [office for office in parties[(doctype, field)] if office in filters[field][1]]
+
+		class Query:
+			def __init__(self, table):
+				self.doctype = table._table_name.removeprefix("tab")
+
+			def set(self, field, value):
+				self.new = value
+				return self
+
+			def where(self, condition):
+				self.condition = str(condition)
+				return self
+
+			def run(self):
+				old = next(o for o in self.MERGED if f"'{o}'" in self.condition)
+				updates.append((self.doctype, old, self.new))
+
+		Query.MERGED = self.MERGED
+		with (
+			patch.object(tax_offices, "party_links", return_value=sorted(parties)),
+			patch.object(tax_offices.frappe, "get_all", side_effect=get_all),
+			patch.object(tax_offices.frappe.qb, "update", side_effect=Query),
+		):
+			tax_offices.move_parties()
+		return sorted(updates)
+
+	def test_parties_on_a_merged_office_move_to_the_last_office_of_the_chain(self):
+		parties = {("Customer", "vergi_dairesi"): ["Eski V.D.", "Ara V.D.", "Yeni V.D.", "Başka V.D."], ("Supplier", "vergi_dairesi"): ["Eski V.D."]}
+		self.assertEqual(
+			self.run_move(parties),
+			[("Customer", "Ara V.D.", "Yeni V.D."), ("Customer", "Eski V.D.", "Yeni V.D."), ("Supplier", "Eski V.D.", "Yeni V.D.")],
+		)
+
+	def test_a_loop_in_the_data_moves_nothing(self):
+		self.assertEqual(self.run_move({("Lead", "vergi_dairesi"): ["Döngü A"]}), [])
+
+	def test_parties_are_the_non_submittable_links_but_not_the_office_itself(self):
+		fields = [frappe._dict(dt=dt, fieldname=f) for dt, f in (("Customer", "vergi_dairesi"), ("Sales Invoice", "vergi_dairesi"), ("TR Tax Offices", "merged_into"), ("Sales Invoice Item", "vergi_dairesi"))]
+		metas = {"Customer": (0, 0), "Sales Invoice": (1, 0), "TR Tax Offices": (0, 0), "Sales Invoice Item": (0, 1)}
+		with (
+			patch.object(tax_offices.frappe, "get_all", side_effect=lambda doctype, **kwargs: fields if doctype == "DocField" else []),
+			patch.object(tax_offices.frappe, "get_meta", side_effect=lambda dt: frappe._dict(is_submittable=metas[dt][0], istable=metas[dt][1])),
+		):
+			self.assertEqual(tax_offices.party_links(), [("Customer", "vergi_dairesi")])
+
+	def test_sync_moves_the_parties(self):
+		with (
+			patch.object(tax_offices, "_sync_types"),
+			patch.object(tax_offices, "shipped", return_value=[]),
+			patch.object(tax_offices.frappe, "get_all", return_value=[]),
+			patch.object(tax_offices, "move_parties") as move,
+		):
+			tax_offices.sync()
+		move.assert_called_once_with()
 
 
 class TestShipping(UnitTestCase):
