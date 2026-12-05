@@ -11,7 +11,9 @@ install and after every migrate:
 - an empty field of a stored office is filled;
 - "Out of Standard" (``standard_disabled``) and "Merged Into" (``merged_into``) are ours: they are
   set to what the data says, so an office GİB closes or merges is closed on every site;
-- "Disabled" (``disabled``) is the user's: never changed, nor are fields the user filled.
+- "Disabled" (``disabled``) is the user's: never changed, nor are fields the user filled;
+- a party (Customer, Supplier, Lead, Company, any non-submittable DocType linking here) on a
+  merged office is moved to the office it was merged into (``move_parties``).
 
 An office is offered on a form only when neither "Disabled" nor "Out of Standard" is set
 (``search``). Offices are never renamed or deleted: submitted invoices keep the office they were
@@ -64,6 +66,50 @@ def sync() -> None:
         merged_into = target.name if target else None
         if (office.merged_into or None) != merged_into:
             frappe.db.set_value(OFFICE, office.name, "merged_into", merged_into, update_modified=False)
+    move_parties()
+
+
+def party_links() -> list[tuple[str, str]]:
+    """(DocType, fieldname) of every Link to TR Tax Offices on a non-submittable, non-child DocType
+    other than TR Tax Offices itself: the parties. Submitted documents keep the office they were
+    issued with."""
+    fields = frappe.get_all(
+        "DocField",
+        filters={"fieldtype": "Link", "options": OFFICE, "parenttype": "DocType"},
+        fields=["parent as dt", "fieldname"],
+    ) + frappe.get_all("Custom Field", filters={"fieldtype": "Link", "options": OFFICE}, fields=["dt", "fieldname"])
+    links = set()
+    for field in fields:
+        meta = frappe.get_meta(field.dt)
+        if field.dt != OFFICE and not meta.is_submittable and not meta.istable:
+            links.add((field.dt, field.fieldname))
+    return sorted(links)
+
+
+def move_parties() -> None:
+    """Move every party on a merged office to the office it was merged into, through a chain of
+    mergers to the last one. Only the parties on a merged office are touched."""
+    merged = dict(frappe.get_all(OFFICE, filters={"merged_into": ["is", "set"]}, fields=["name", "merged_into"], as_list=True))
+    if not merged:
+        return
+    for doctype, fieldname in party_links():
+        used = set(frappe.get_all(doctype, filters={fieldname: ["in", list(merged)]}, pluck=fieldname, distinct=True))
+        table = frappe.qb.DocType(doctype)
+        for old in sorted(used):
+            new = _last(old, merged)
+            if new:
+                frappe.qb.update(table).set(table[fieldname], new).where(table[fieldname] == old).run()
+
+
+def _last(office: str, merged: dict[str, str]) -> str | None:
+    """The office ``office`` ends up merged into; None for a loop in the data."""
+    seen = {office}
+    while office in merged:
+        office = merged[office]
+        if office in seen:
+            return None
+        seen.add(office)
+    return office
 
 
 def _sync_types() -> None:
