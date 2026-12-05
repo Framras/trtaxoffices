@@ -8,15 +8,17 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
-   "country_name",
-   "disabled",
-   "province_code",
-   "province_name",
-   "district_name",
-   "tax_office_code",
-   "tax_office_name",
-   "tax_office_type",
-   "tr_language"
+  "country_name",
+  "disabled",
+  "standard_disabled",
+  "merged_into",
+  "province_code",
+  "province_name",
+  "district_name",
+  "tax_office_code",
+  "tax_office_name",
+  "tax_office_type",
+  "tr_language"
  ],
  "fields": [
   {
@@ -58,34 +60,51 @@
   {
    "fieldname": "tax_office_name",
    "fieldtype": "Data",
-    "in_list_view": 1,
-    "label": "Tax Office Name",
-    "reqd": 1
+   "in_list_view": 1,
+   "label": "Tax Office Name",
+   "reqd": 1
   },
-   {
-     "fieldname": "tax_office_type",
-     "fieldtype": "Link",
-     "label": "Tax Office Type",
-     "options": "TR Tax Office Type",
-     "reqd": 1
-   },
-   {
-     "fieldname": "tr_language",
-     "fieldtype": "Button",
-     "label": "tr_language"
-   }
+  {
+   "fieldname": "tax_office_type",
+   "fieldtype": "Link",
+   "label": "Tax Office Type",
+   "options": "TR Tax Office Type",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tr_language",
+   "fieldtype": "Button",
+   "label": "tr_language"
+  },
+  {
+   "default": "0",
+   "fieldname": "standard_disabled",
+   "fieldtype": "Check",
+   "label": "Out of Standard",
+   "read_only": 1,
+   "description": "Set by trtaxoffices updates when GİB closes or replaces the office. Updates never change Disabled, which is yours."
+  },
+  {
+   "fieldname": "merged_into",
+   "fieldtype": "Link",
+   "label": "Merged Into",
+   "options": "TR Tax Offices",
+   "read_only": 1,
+   "depends_on": "eval:doc.merged_into",
+   "description": "The office GİB moved this one's taxpayers to."
+  }
  ],
-  "modified": "2019-12-14 21:07:48.287717",
-  "modified_by": "Administrator",
-  "module": "Trtaxoffices",
-  "name": "TR Tax Offices",
-  "name_case": "UPPER CASE",
-  "owner": "Administrator",
-  "permissions": [
-    {
-      "create": 1,
-      "delete": 1,
-      "email": 1,
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trtaxoffices",
+ "name": "TR Tax Offices",
+ "name_case": "UPPER CASE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,

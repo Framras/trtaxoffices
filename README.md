@@ -11,19 +11,30 @@ https://cdn.gib.gov.tr/api/gibportal-file/file/getFileResources?objectKey=arsiv%
 
 Only offices with a code are listed; branches (Şube) are part of their office.
 
+### Closed offices, and what is the user's
+
+The offices are shipped in `trtaxoffices/data/` and taken by every site on install and migrate
+(`trtaxoffices.tax_offices.sync`). They are not fixtures, which Frappe would import over the
+users' settings on every migrate.
+
+- **Disabled** is the user's: an update never changes it, nor a field the user filled.
+- **Out of Standard** and **Merged Into** are ours: when GİB closes or merges an office, the next
+  update sets them on every site.
+- Forms offer only offices with neither flag.
+
+Records are never renamed or deleted, so submitted invoices keep the office they were issued with
+(`Sales Invoice.vergi_dairesi` is a text copy).
+
 ### Updating when GİB publishes a new list
 
 1. `pdftotext -layout <list>.pdf list.txt` (poppler-utils)
 2. `python -m trtaxoffices.gib_list list.txt <list date, YYYY-MM-DD>`, from the repository root.
-   It rewrites `trtaxoffices/fixtures/tr_tax_offices.json` and writes
-   `trtaxoffices/patches/data/replacements_<date>.json`.
-3. Add a patch like `patches/v16/gib_2026_06_replacements.py` for the new replacements file.
-4. `bench --site <site> migrate`
-
-Records are never renamed or deleted. Offices that are no longer in GİB's list are disabled, so
-submitted invoices keep the office they were issued with (`Sales Invoice.vergi_dairesi` is a text
-copy). The patch only repoints master data (Customer, Supplier, Lead, Company) from a replaced
-office to its current record.
+   It rewrites `trtaxoffices/data/tr_tax_offices.json` and writes
+   `trtaxoffices/patches/data/replacements_<date>.json`. Offices no longer in GİB's list get
+   `standard_disabled`; replaced ones also get `merged_into`.
+3. Add a patch like `patches/v16/gib_2026_06_replacements.py` for the new replacements file: it
+   repoints master data (Customer, Supplier, Lead, Company) from a replaced office to its current record.
+4. Release; sites take the list on `bench --site <site> migrate`.
 
 #### License
 

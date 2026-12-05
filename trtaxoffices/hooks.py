@@ -130,6 +130,10 @@ app_license = "MIT"
 # Fixtures
 # ---------------
 
-fixtures = [
-    "TR Tax Office Type", "TR Tax Offices"
-]
+# Tax offices are not fixtures: Frappe would import them over the users' "Disabled" on every
+# migrate. trtaxoffices.tax_offices.sync adds and closes them, and leaves what users set.
+after_install = "trtaxoffices.tax_offices.sync"
+after_migrate = "trtaxoffices.tax_offices.sync"
+
+# Forms offer only offices neither the user nor GİB closed.
+standard_queries = {"TR Tax Offices": "trtaxoffices.tax_offices.search"}
