@@ -15,9 +15,8 @@ LIST = """
 """
 
 
-def _old(name, code, office, office_type, province_code, province, disabled=0):
+def _old(name, code, office, office_type, province_code, province, standard_disabled=0):
 	return {
-		"doctype": "TR Tax Offices",
 		"name": name,
 		"tax_office_code": code,
 		"tax_office_name": office,
@@ -26,8 +25,7 @@ def _old(name, code, office, office_type, province_code, province, disabled=0):
 		"province_name": province,
 		"district_name": "Merkez",
 		"country_name": "Turkey",
-		"disabled": disabled,
-		"modified": "2025-01-01 00:00:00",
+		"standard_disabled": standard_disabled,
 	}
 
 
@@ -44,7 +42,7 @@ PREVIOUS = [
 class TestGibList(UnitTestCase):
 	def setUp(self):
 		self.offices = parse(LIST)
-		self.records, self.replacements = build(self.offices, PREVIOUS, "2026-06-18 00:00:00")
+		self.records, self.replacements = build(self.offices, PREVIOUS)
 		self.by_name = {r["name"]: r for r in self.records}
 
 	def test_parse_reads_coded_offices_only(self):
@@ -58,8 +56,9 @@ class TestGibList(UnitTestCase):
 
 	def test_converted_malmudurlugu_is_replaced_not_renamed(self):
 		self.assertEqual(self.replacements["Pozantı Malmüd. (ADANA)"], "Pozantı V.D. (ADANA)")
-		self.assertEqual(self.by_name["Pozantı Malmüd. (ADANA)"]["disabled"], 1)
-		self.assertEqual(self.by_name["Pozantı V.D. (ADANA)"]["disabled"], 0)
+		self.assertEqual(self.by_name["Pozantı Malmüd. (ADANA)"]["standard_disabled"], 1)
+		self.assertEqual(self.by_name["Pozantı Malmüd. (ADANA)"]["merged_into"], "Pozantı V.D. (ADANA)")
+		self.assertEqual(self.by_name["Pozantı V.D. (ADANA)"]["standard_disabled"], 0)
 
 	def test_recoded_office_is_replaced(self):
 		self.assertEqual(
@@ -68,12 +67,16 @@ class TestGibList(UnitTestCase):
 		self.assertEqual(self.replacements["Eskişehir V.D.Baş. (ESKİŞEHİR)"], "Eskişehir Defterdarlığı (ESKİŞEHİR)")
 
 	def test_closed_office_is_disabled_and_kept(self):
-		self.assertEqual(self.by_name["Feke Malmüd. (ADANA)"]["disabled"], 1)
+		self.assertEqual(self.by_name["Feke Malmüd. (ADANA)"]["standard_disabled"], 1)
+		self.assertNotIn("merged_into", self.by_name["Feke Malmüd. (ADANA)"])
 		self.assertNotIn("Feke Malmüd. (ADANA)", self.replacements)
+
+	def test_no_record_carries_the_users_disabled(self):
+		self.assertFalse([r["name"] for r in self.records if "disabled" in r])
 
 	def test_accent_only_difference_updates_record_in_place(self):
 		# MariaDB's *_ci collation treats both spellings as one primary key.
 		record = self.by_name["İstiklâl V.D. (MERSİN)"]
-		self.assertEqual((record["disabled"], record["tax_office_name"]), (0, "İstiklal"))
+		self.assertEqual((record["standard_disabled"], record["tax_office_name"]), (0, "İstiklal"))
 		self.assertNotIn("İstiklal V.D. (MERSİN)", self.by_name)
 		self.assertNotIn("İstiklâl V.D. (MERSİN)", self.replacements)

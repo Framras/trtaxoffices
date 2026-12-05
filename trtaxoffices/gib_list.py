@@ -1,4 +1,4 @@
-"""Rebuild the TR Tax Offices fixture from GİB's official tax office list.
+"""Rebuild the shipped TR Tax Offices data from GİB's official tax office list.
 
 Source: GİB "Defterdarlık ve Vergi Daireleri Listesi" (PDF), see README.md.
 
@@ -6,8 +6,10 @@ Source: GİB "Defterdarlık ve Vergi Daireleri Listesi" (PDF), see README.md.
     python -m trtaxoffices.gib_list list.txt <list date, e.g. 2026-06-18>
 
 Writes:
-- trtaxoffices/fixtures/tr_tax_offices.json: every office in GİB's list (enabled) plus every
-  earlier record that is no longer in it (disabled). Records are never renamed or deleted:
+- trtaxoffices/data/tr_tax_offices.json: every office in GİB's list plus every earlier record that
+  is no longer in it ("standard_disabled": 1, with "merged_into" when GİB replaced it). Sites take
+  it on migrate (trtaxoffices.tax_offices.sync); a user's "Disabled" is never changed. Records are
+  never renamed or deleted:
   submitted invoices keep the office name they were issued with (Sales Invoice.vergi_dairesi is
   a Data copy of the record name).
 - trtaxoffices/patches/data/replacements_<list date>.json: earlier record -> current record, for
@@ -28,7 +30,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # repository root
-FIXTURE = ROOT / "trtaxoffices" / "fixtures" / "tr_tax_offices.json"
+DATA = ROOT / "trtaxoffices" / "data" / "tr_tax_offices.json"
 PATCH_DATA = ROOT / "trtaxoffices" / "patches" / "data"
 
 # "01 ADANA    Merkez (**) Ceyhan    01201   Ceyhan Vergi Dairesi Müdürlüğü"
@@ -81,29 +83,27 @@ def db_key(name: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold().rstrip()
 
 
-def build(offices: dict[str, dict], previous: list[dict], modified: str) -> tuple[list[dict], dict]:
-    """New fixture records and the earlier-record -> current-record replacements."""
+def build(offices: dict[str, dict], previous: list[dict]) -> tuple[list[dict], dict]:
+    """New data records and the earlier-record -> current-record replacements."""
     by_code = {}
     for p in previous:
-        if p.get("disabled"):
+        if p.get("standard_disabled"):
             continue
         code = str(p.get("tax_office_code") or "").zfill(5)
         by_code[CODE_CHANGES.get(code, code)] = p
     by_province_name = {
         (p["province_code"].zfill(2), p["tax_office_name"].casefold()): p
         for p in previous
-        if p["tax_office_type"] == "Malmüd." and not p.get("disabled")
+        if p["tax_office_type"] == "Malmüd." and not p.get("standard_disabled")
     }
     # A record whose name the database already treats as equal is updated in place.
     existing = {db_key(p["name"]): p["name"] for p in previous}
     records = [
         {
-            "doctype": "TR Tax Offices",
             "name": existing.get(db_key(docname(office)), docname(office)),
             "country_name": "Turkey",
-            "disabled": 0,
             **office,
-            "modified": modified,
+            "standard_disabled": 0,
         }
         for office in offices.values()
     ]
@@ -117,23 +117,24 @@ def build(offices: dict[str, dict], previous: list[dict], modified: str) -> tupl
             replacements[old["name"]] = existing.get(db_key(docname(office)), docname(office))
     for old in previous:
         if old["name"] not in current:
-            records.append({**old, "disabled": 1, "modified": modified if not old.get("disabled") else old["modified"]})
+            merged_into = replacements.get(old["name"]) or old.get("merged_into")
+            records.append({**old, "standard_disabled": 1, **({"merged_into": merged_into} if merged_into else {})})
     keys = [db_key(r["name"]) for r in records]
     if len(keys) != len(set(keys)):
         raise ValueError("Two records share a database key; check the list for duplicates.")
-    records.sort(key=lambda r: (r["province_code"].zfill(2), r["disabled"], r["tax_office_code"] or "", r["name"]))
+    records.sort(key=lambda r: (r["province_code"].zfill(2), r["standard_disabled"], r["tax_office_code"] or "", r["name"]))
     return records, dict(sorted(replacements.items()))
 
 
 def main(list_txt: str, list_date: str) -> None:
     offices = parse(Path(list_txt).read_text(encoding="utf-8"))
-    previous = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    records, replacements = build(offices, previous, f"{list_date} 00:00:00")
-    FIXTURE.write_text(json.dumps(records, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    previous = json.loads(DATA.read_text(encoding="utf-8"))
+    records, replacements = build(offices, previous)
+    DATA.write_text(json.dumps(records, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     PATCH_DATA.mkdir(parents=True, exist_ok=True)
     target = PATCH_DATA / f"replacements_{list_date.replace('-', '_')}.json"
     target.write_text(json.dumps(replacements, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    disabled = sum(r["disabled"] for r in records)
+    disabled = sum(r["standard_disabled"] for r in records)
     print(f"{len(offices)} offices from GİB, {disabled} records disabled, {len(replacements)} replacements")
 
 
