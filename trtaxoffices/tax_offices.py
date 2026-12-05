@@ -1,0 +1,94 @@
+# Copyright (c) 2026, Framras AS-Izmir and contributors
+# For license information, please see license.txt
+
+"""The tax offices trtaxoffices ships, kept in step with each site without overwriting its users.
+
+The data is ``trtaxoffices/data/*.json``, rebuilt from GİB's list by ``trtaxoffices.gib_list``. It is
+not a fixture: Frappe imports fixtures over the stored records on every migrate. ``sync`` runs after
+install and after every migrate:
+
+- an office not stored yet is added;
+- an empty field of a stored office is filled;
+- "Out of Standard" (``standard_disabled``) and "Merged Into" (``merged_into``) are ours: they are
+  set to what the data says, so an office GİB closes or merges is closed on every site;
+- "Disabled" (``disabled``) is the user's: never changed, nor are fields the user filled.
+
+An office is offered on a form only when neither "Disabled" nor "Out of Standard" is set
+(``search``). Offices are never renamed or deleted: submitted invoices keep the office they were
+issued with.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import frappe
+
+from trtaxoffices.gib_list import db_key
+
+DATA = Path(__file__).resolve().parent / "data"
+OFFICE, OFFICE_TYPE = "TR Tax Offices", "TR Tax Office Type"
+FILLED = ("tax_office_code", "tax_office_name", "tax_office_type", "province_code", "province_name", "district_name", "country_name")
+OURS = ("standard_disabled", "merged_into")
+
+
+def shipped(file: str) -> list[dict]:
+    return json.loads((DATA / file).read_text(encoding="utf-8"))
+
+
+def sync() -> None:
+    """after_install and after_migrate: add, fill and close offices; leave users' choices."""
+    _sync_types()
+    rows = shipped("tr_tax_offices.json")
+    stored = {
+        db_key(office.name): office
+        for office in frappe.get_all(OFFICE, fields=["name", *FILLED, *OURS])
+    }
+    for row in rows:
+        office = stored.get(db_key(row["name"]))
+        if office is None:
+            doc = frappe.get_doc({"doctype": OFFICE, **{f: row.get(f) for f in FILLED}, "standard_disabled": row.get("standard_disabled", 0)})
+            doc.insert(ignore_permissions=True, set_name=row["name"])
+            stored[db_key(row["name"])] = frappe._dict(name=doc.name, merged_into=None, standard_disabled=doc.standard_disabled)
+            continue
+        changes = {f: row[f] for f in FILLED if row.get(f) and not office.get(f)}
+        if int(office.standard_disabled or 0) != int(row.get("standard_disabled") or 0):
+            changes["standard_disabled"] = int(row.get("standard_disabled") or 0)
+        if changes:
+            frappe.db.set_value(OFFICE, office.name, changes, update_modified=False)
+    # Second pass: an office may be merged into one added above.
+    for row in rows:
+        office = stored[db_key(row["name"])]
+        target = stored.get(db_key(row.get("merged_into") or ""))
+        merged_into = target.name if target else None
+        if (office.merged_into or None) != merged_into:
+            frappe.db.set_value(OFFICE, office.name, "merged_into", merged_into, update_modified=False)
+
+
+def _sync_types() -> None:
+    stored = set(frappe.get_all(OFFICE_TYPE, pluck="name"))
+    for row in shipped("tr_tax_office_type.json"):
+        if row["name"] not in stored:
+            frappe.get_doc({"doctype": OFFICE_TYPE, **{k: v for k, v in row.items() if k != "name"}}).insert(
+                ignore_permissions=True, set_name=row["name"]
+            )
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def search(
+    doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None, as_dict: bool = False
+) -> list:
+    """Link search on TR Tax Offices: only offices neither the user nor GİB closed."""
+    like = f"%{txt}%"
+    return frappe.get_list(
+        OFFICE,
+        filters={**(filters if isinstance(filters, dict) else {}), "disabled": 0, "standard_disabled": 0},
+        or_filters=[[field, "like", like] for field in ("name", "tax_office_code", "province_name")],
+        fields=["name", "tax_office_code", "province_name"],
+        order_by="name",
+        limit_start=start,
+        limit_page_length=page_len,
+        as_list=not as_dict,
+    )

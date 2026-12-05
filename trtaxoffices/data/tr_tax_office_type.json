@@ -1,0 +1,26 @@
+[
+ {
+  "name": "V.D.Baş.",
+  "tax_office_type": "Vergi Dairesi Başkanlığı",
+  "type_abbreviation": "V.D.Baş.",
+  "country_name": "Turkey"
+ },
+ {
+  "name": "Malmüd.",
+  "tax_office_type": "Malmüdürlüğü",
+  "type_abbreviation": "Malmüd.",
+  "country_name": "Turkey"
+ },
+ {
+  "name": "V.D.",
+  "tax_office_type": "VERGİ DAİRESİ",
+  "type_abbreviation": "V.D.",
+  "country_name": "Turkey"
+ },
+ {
+  "name": "Defterdarlığı",
+  "tax_office_type": "Defterdarlık",
+  "type_abbreviation": "Defterdarlığı",
+  "country_name": "Turkey"
+ }
+]
