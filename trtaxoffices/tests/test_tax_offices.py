@@ -163,6 +163,13 @@ class TestShipping(UnitTestCase):
 		self.assertFalse([row["merged_into"] for row in rows if row.get("merged_into") and row["merged_into"] not in names])
 		self.assertTrue(all(row["standard_disabled"] for row in rows if row.get("merged_into")))
 
+	def test_country_is_the_sites_country_of_code_tr_whatever_its_name(self):
+		for name in ("Türkiye", "Turkey"):
+			with patch.object(tax_offices.frappe.db, "get_value", return_value=name) as get_value:
+				rows = tax_offices.shipped("tr_tax_office_type.json") + tax_offices.shipped("tr_tax_offices.json")[:3]
+			get_value.assert_called_with("Country", {"code": "tr"}, "name")
+			self.assertEqual({row["country_name"] for row in rows if "country_name" in row}, {name})
+
 	def test_search_offers_only_open_offices(self):
 		with patch.object(tax_offices.frappe, "get_list", return_value=[]) as get_list:
 			tax_offices.search("TR Tax Offices", "izmir", "name", 0, 20, {})

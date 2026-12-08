@@ -35,8 +35,17 @@ FILLED = ("tax_office_code", "tax_office_name", "tax_office_type", "province_cod
 OURS = ("standard_disabled", "merged_into")
 
 
+COUNTRY_CODE = "tr"  # ISO 3166 code; ERPNext names the country differently across versions (Turkey, Türkiye)
+
+
 def shipped(file: str) -> list[dict]:
-    return json.loads((DATA / file).read_text(encoding="utf-8"))
+    """The shipped rows, their country being the site's Country of code ``tr`` whatever it is named."""
+    rows = json.loads((DATA / file).read_text(encoding="utf-8"))
+    country = frappe.db.get_value("Country", {"code": COUNTRY_CODE}, "name")
+    for row in rows:
+        if "country_name" in row:
+            row["country_name"] = country
+    return rows
 
 
 def sync() -> None:
