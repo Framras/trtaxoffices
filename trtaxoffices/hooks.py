@@ -137,3 +137,19 @@ after_migrate = "trtaxoffices.tax_offices.sync"
 
 # Forms offer only offices neither the user nor GİB closed.
 standard_queries = {"TR Tax Offices": "trtaxoffices.tax_offices.search"}
+
+# Connections of a company's permits (TR DIIB): see dahilde_isleme/dashboards.py.
+override_doctype_dashboards = {"Company": "trtaxoffices.dahilde_isleme.dashboards.company"}
+
+# DİİB on sales and purchase lines: see dahilde_isleme/lines.py.
+_DIIB_DOCTYPES = (
+    "Quotation",
+    "Sales Order",
+    "Delivery Note",
+    "Sales Invoice",
+    "Purchase Order",
+    "Purchase Receipt",
+    "Purchase Invoice",
+)
+doctype_js = {doctype: "public/js/diib_lines.js" for doctype in _DIIB_DOCTYPES}
+doc_events = {doctype: {"validate": "trtaxoffices.dahilde_isleme.lines.validate_lines"} for doctype in _DIIB_DOCTYPES}
