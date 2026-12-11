@@ -5,8 +5,9 @@
 
 A sales document's lines may name only a submitted permit of its customer, a purchase document's
 only one of its own company: the permit belongs to whoever exports. The line code
-(``gib_diib_line_code``) is typed on the line; the same fieldnames on every sales and purchase item
-table let ERPNext's mapping carry both down from order to invoice."""
+(``LINE_CODE``) is typed on the line; the same fieldnames on every sales and purchase item table
+let ERPNext's mapping carry both down from order to invoice. Apps that write the line code into an
+e-Belge (trebelge, code 702) read it through ``line_code``."""
 
 from __future__ import annotations
 
@@ -17,6 +18,13 @@ from frappe.model.document import Document
 SALES = ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice")
 PURCHASE = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
 FIELD = "diib"
+LINE_CODE = "gib_diib_line_code"  # the buyer's DİİB line code; other apps read it through line_code
+LINE_CODE_LENGTH = 11
+
+
+def line_code(row) -> str:
+    """The line's DİİB line code, without surrounding spaces ("" when none)."""
+    return (row.get(LINE_CODE) or "").strip()
 
 
 def holder(doc: Document) -> tuple[str, str | None]:
