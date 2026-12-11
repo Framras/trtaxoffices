@@ -1,0 +1,25 @@
+{
+ "custom_fields": [
+  {
+   "creation": "2026-12-12 10:00:00.000000",
+   "description": "Ürünün bu müşterinin DİİB'indeki tanımı.",
+   "doctype": "Custom Field",
+   "dt": "Item Customer Detail",
+   "fieldname": "diib_tanim",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "insert_after": "ref_code",
+   "label": "DİİB Tanım",
+   "modified": "2026-12-12 10:00:00.000000",
+   "modified_by": "Administrator",
+   "module": "Dahilde Isleme",
+   "name": "Item Customer Detail-diib_tanim",
+   "owner": "Administrator"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Item Customer Detail",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

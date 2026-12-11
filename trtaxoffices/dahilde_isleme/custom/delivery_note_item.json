@@ -1,0 +1,44 @@
+{
+ "custom_fields": [
+  {
+   "creation": "2026-12-12 10:00:00.000000",
+   "description": "Dahilde İşleme İzin Belgesi: satışta müşterinin, alışta şirketin onaylanmış belgesi.",
+   "doctype": "Custom Field",
+   "dt": "Delivery Note Item",
+   "fieldname": "diib",
+   "fieldtype": "Link",
+   "insert_after": "item_tax_template",
+   "label": "DİİB",
+   "modified": "2026-12-12 10:00:00.000000",
+   "modified_by": "Administrator",
+   "module": "Dahilde Isleme",
+   "name": "Delivery Note Item-diib",
+   "options": "TR DIIB",
+   "owner": "Administrator",
+   "print_hide": 1
+  },
+  {
+   "creation": "2026-12-12 10:00:00.000000",
+   "description": "Muafiyet kodu 702 (DİİB / geçici kabul kapsamında ihraç kayıtlı satış) için alıcının DİİB satır kodu, 11 karakter (GİB ALICIDIBSATIRKOD).",
+   "doctype": "Custom Field",
+   "dt": "Delivery Note Item",
+   "fieldname": "gib_diib_line_code",
+   "fieldtype": "Data",
+   "insert_after": "diib",
+   "label": "DİİB Satır Kodu",
+   "length": 11,
+   "modified": "2026-12-12 10:00:00.000000",
+   "modified_by": "Administrator",
+   "module": "Dahilde Isleme",
+   "name": "Delivery Note Item-gib_diib_line_code",
+   "no_copy": 0,
+   "owner": "Administrator",
+   "print_hide": 1
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Delivery Note Item",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
