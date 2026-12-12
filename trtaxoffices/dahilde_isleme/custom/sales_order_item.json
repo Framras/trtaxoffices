@@ -19,7 +19,7 @@
   },
   {
    "creation": "2026-12-12 10:00:00.000000",
-   "description": "Muafiyet kodu 702 (DİİB / geçici kabul kapsamında ihraç kayıtlı satış) için alıcının DİİB satır kodu, 11 karakter (GİB ALICIDIBSATIRKOD).",
+   "description": "Muafiyet kodu 702 (DİİB / geçici kabul kapsamında ihraç kayıtlı satış) için alıcının DİİB satır kodu, 11 karakter (GİB ALICIDIBSATIRKOD). Yalnız ürünün müşteri kaydında tanımlanır (Ürün → Satış → Müşteri Kalemleri); satırda değiştirilemez.",
    "doctype": "Custom Field",
    "dt": "Sales Order Item",
    "fieldname": "gib_diib_line_code",
@@ -27,13 +27,14 @@
    "insert_after": "diib",
    "label": "DİİB Satır Kodu",
    "length": 11,
-   "modified": "2026-12-12 10:00:00.000000",
+   "modified": "2026-12-12 16:00:00.000000",
    "modified_by": "Administrator",
    "module": "Dahilde Isleme",
    "name": "Sales Order Item-gib_diib_line_code",
    "no_copy": 0,
    "owner": "Administrator",
-   "print_hide": 1
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "custom_perms": [],

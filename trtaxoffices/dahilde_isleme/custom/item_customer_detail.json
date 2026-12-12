@@ -15,6 +15,23 @@
    "module": "Dahilde Isleme",
    "name": "Item Customer Detail-diib_tanim",
    "owner": "Administrator"
+  },
+  {
+   "creation": "2026-12-12 16:00:00.000000",
+   "description": "Ürünün bu müşterinin DİİB'indeki satır kodu, 11 karakter, noktasız (DİİB'deki 12.3.45678.901 → 12345678901). Satış satırlarındaki DİİB Satır Kodu yalnız buradan gelir.",
+   "doctype": "Custom Field",
+   "dt": "Item Customer Detail",
+   "fieldname": "gib_diib_line_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "insert_after": "diib_tanim",
+   "label": "DİİB Satır Kodu",
+   "length": 11,
+   "modified": "2026-12-12 16:00:00.000000",
+   "modified_by": "Administrator",
+   "module": "Dahilde Isleme",
+   "name": "Item Customer Detail-gib_diib_line_code",
+   "owner": "Administrator"
   }
  ],
  "custom_perms": [],
