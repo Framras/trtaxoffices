@@ -109,6 +109,13 @@ class TestLines(UnitTestCase):
             )
         self.assertEqual(set(hooks.doctype_js), parents)
 
+    def test_dotted_line_code(self):
+        self.assertEqual(lines.dotted_line_code("26206176013"), "26.2.06176.013")
+        self.assertEqual(lines.dotted_line_code(" 26206176013 "), "26.2.06176.013")
+        for other in ("123", "2620617601X", None):
+            with self.subTest(code=other):
+                self.assertEqual(lines.dotted_line_code(other), (other or "").strip())
+
     def test_holder(self):
         cases = (
             (frappe._dict(doctype="Sales Invoice", customer="C1", company="Co"), ("Customer", "C1")),
