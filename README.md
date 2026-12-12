@@ -46,7 +46,7 @@ Ticaret Bakanlığı'nın bir şirkete verdiği Dahilde İşleme İzin Belgesi'n
 - Müşteri ve Şirket formunun **Bağlantılar → Dahilde İşleme** bölümü o şirketin belgelerini listeler; oradaki **+** hak sahibi dolu yeni bir belge açar.
 - Teklif, Satış Siparişi, İrsaliye, Satış Faturası ile Satın Alma Siparişi, Alış İrsaliyesi ve Alış Faturası satırlarında **DİİB** ve **DİİB Satır Kodu** alanları vardır; aynı adlı oldukları için siparişten faturaya taşınırlar. Satışta yalnız belgenin müşterisinin, alışta yalnız şirketin onaylanmış DİİB'i seçilebilir; başkası kaydedilmez.
 - Ürünün müşterinin DİİB'indeki adı **Ürün → Müşteri Kalemleri → DİİB Tanım** alanına yazılır.
-- Ürünün müşterinin DİİB'indeki satır kodu **Ürün → Müşteri Kalemleri → DİİB Satır Kodu** alanına yazılır (11 karakter, noktasız). DİİB seçili satış satırına önce müşterinin, yoksa müşteri grubunun kodu yazılır ve satırda değiştirilemez; tanımlı değilse satırda elle girilir. Gelen e-faturadan (trebelge) gelen kod da alış satırında değiştirilemez.
+- Ürünün müşterinin DİİB'indeki satır kodu yalnız **Ürün → Satış → Müşteri Kalemleri → DİİB Satır Kodu** alanında tanımlanır (11 karakter, noktasız). Satış satırına (teklif, sipariş, irsaliye, fatura) önce müşterinin, yoksa müşteri grubunun kodu yazılır; satırda değiştirilemez, her kayıtta yeniden yazılır, ürünün kodu yoksa boş kalır. Alış satırında elle girilir; gelen e-faturadan (trebelge) gelen kod değiştirilemez.
 - Bir DİİB'in kullanıldığı satış ve alış belgeleri, DİİB formunun Bağlantılar bölümünde görünür.
 
 Yetki: Satış Yöneticisi ve Muhasebe Yöneticisi oluşturur ve onaylar; Satış, Satın Alma ve Muhasebe kullanıcıları görür.

@@ -18,7 +18,7 @@
   },
   {
    "creation": "2026-12-12 16:00:00.000000",
-   "description": "Ürünün bu müşterinin DİİB'indeki satır kodu, 11 karakter, noktasız (DİİB'deki 12.3.45678.901 → 12345678901). DİİB'li satış satırlarına buradan yazılır ve orada değiştirilemez.",
+   "description": "Ürünün bu müşterinin DİİB'indeki satır kodu, 11 karakter, noktasız (DİİB'deki 12.3.45678.901 → 12345678901). Satış satırlarındaki DİİB Satır Kodu yalnız buradan gelir.",
    "doctype": "Custom Field",
    "dt": "Item Customer Detail",
    "fieldname": "gib_diib_line_code",

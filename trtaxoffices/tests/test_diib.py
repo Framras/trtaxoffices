@@ -87,9 +87,13 @@ class TestLines(UnitTestCase):
                 fields = {f["fieldname"]: f for f in _custom(doctype)["custom_fields"]}
                 self.assertEqual(fields["diib"]["options"], "TR DIIB")
                 self.assertEqual(fields["gib_diib_line_code"]["length"], 11)
-                self.assertEqual(fields["gib_diib_line_code"]["read_only_depends_on"], f"eval:doc.{lines.LINE_CODE_FIXED}")
-                fixed = fields[lines.LINE_CODE_FIXED]
-                self.assertEqual((fixed["fieldtype"], fixed["hidden"], fixed["read_only"]), ("Check", 1, 1))
+                if doctype.removesuffix(" Item") in lines.SALES:  # only from the item: always read-only
+                    self.assertEqual(fields["gib_diib_line_code"]["read_only"], 1)
+                    self.assertNotIn(lines.LINE_CODE_FIXED, fields)
+                else:  # read-only when a received e-Fatura gave it
+                    self.assertEqual(fields["gib_diib_line_code"]["read_only_depends_on"], f"eval:doc.{lines.LINE_CODE_FIXED}")
+                    fixed = fields[lines.LINE_CODE_FIXED]
+                    self.assertEqual((fixed["fieldtype"], fixed["hidden"], fixed["read_only"]), ("Check", 1, 1))
                 self.assertTrue(all(f["module"] == "Dahilde Isleme" for f in fields.values()))
         tanim, code = _custom("Item Customer Detail")["custom_fields"]
         self.assertEqual(tanim["fieldname"], "diib_tanim")
@@ -181,18 +185,14 @@ class TestLineCodeFromItem(UnitTestCase):
         with patch.object(lines, "customer_line_codes", return_value=codes):
             lines.fill_line_codes(doc)
 
-    def test_sales_lines_with_a_diib_take_the_code_read_only(self):
-        typed = frappe._dict(item_code="I1", gib_diib_line_code="99999999999")
+    def test_sales_lines_get_only_the_items_code(self):
         doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[
-            frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="99999999999"),  # typed: the item's code wins
-            frappe._dict(item_code="I2", diib="D1", gib_diib_line_code="55555555555"),  # the item gives none: kept, editable
-            typed,  # no DİİB: left alone
-            frappe._dict(item_code="I1", gib_diib_line_code="12345678901", gib_diib_line_code_fixed=1),  # DİİB removed
+            frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="99999999999"),  # typed or imported: replaced
+            frappe._dict(item_code="I1", gib_diib_line_code=None),  # no DİİB on the line: still the item's code
+            frappe._dict(item_code="I2", diib="D1", gib_diib_line_code="55555555555"),  # the item gives none: cleared
         ])
         self._fill(doc, {"I1": "12345678901"})
-        self.assertEqual([(r.gib_diib_line_code, r.get(lines.LINE_CODE_FIXED)) for r in doc["items"]], [
-            ("12345678901", 1), ("55555555555", None), ("99999999999", None), (None, 0),
-        ])
+        self.assertEqual([r.gib_diib_line_code for r in doc["items"]], ["12345678901", "12345678901", None])
 
     def test_purchase_lines_are_left_alone(self):
         row = frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="12345678901", gib_diib_line_code_fixed=1)

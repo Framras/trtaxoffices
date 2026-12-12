@@ -5,12 +5,12 @@
 
 A sales document's lines may name only a submitted permit of its customer, a purchase document's
 only one of its own company: the permit belongs to whoever exports. The line code
-(``LINE_CODE``) comes from a source when there is one, and is then read-only on the line
-(``LINE_CODE_FIXED``): on a sales line with a DİİB, the item's Customer Items row for the customer,
-else for the customer's group (as ERPNext finds the customer's item code); on a received e-Fatura,
-the code the supplier wrote (trebelge). Otherwise it is typed. The same fieldnames on every sales
-and purchase item table let ERPNext's mapping carry them down from order to invoice. Apps that
-write the line code into an e-Belge (trebelge, code 702) read it through ``line_code``."""
+(``LINE_CODE``) on a sales line is defined only on the item: its Customer Items row for the
+customer, else for the customer's group (as ERPNext finds the customer's item code). The line shows
+it read-only and every save sets it again, so nothing typed or imported stays. On a purchase line
+it is typed, except a received e-Fatura's code (trebelge), which is read-only (``LINE_CODE_FIXED``).
+The same fieldnames on every item table let ERPNext's mapping carry them from order to invoice.
+Apps that write the line code into an e-Belge (trebelge, code 702) read it through ``line_code``."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ SALES = ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice")
 PURCHASE = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
 FIELD = "diib"
 LINE_CODE = "gib_diib_line_code"  # the buyer's DİİB line code; other apps read it through line_code
-LINE_CODE_FIXED = "gib_diib_line_code_fixed"  # the code came from a source; read-only on the line
+LINE_CODE_FIXED = "gib_diib_line_code_fixed"  # purchase lines: the code came from a received e-Fatura
 LINE_CODE_LENGTH = 11
 
 
@@ -93,21 +93,14 @@ def customer_line_codes(customer: str | None, items: set[str] | list[str]) -> di
 
 
 def fill_line_codes(doc: Document, method: str | None = None) -> None:
-    """Sales lines with a DİİB take the item's line code for the customer, read-only. A code that
-    came from there goes when the line loses its DİİB or the item no longer gives one."""
+    """Every sales line's code is the item's line code for the customer, or none."""
     if doc.doctype not in SALES:
         return
     rows = doc.get("items") or []
     _party_type, customer = holder(doc)
-    codes = customer_line_codes(customer, {row.item_code for row in rows if row.get(FIELD)})
+    codes = customer_line_codes(customer, {row.item_code for row in rows})
     for row in rows:
-        code = codes.get(row.item_code) if row.get(FIELD) else None
-        if code:
-            setattr(row, LINE_CODE, code)
-            setattr(row, LINE_CODE_FIXED, 1)
-        elif row.get(LINE_CODE_FIXED):
-            setattr(row, LINE_CODE, None)
-            setattr(row, LINE_CODE_FIXED, 0)
+        setattr(row, LINE_CODE, codes.get(row.item_code))
 
 
 @frappe.whitelist()
