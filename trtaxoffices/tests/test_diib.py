@@ -87,13 +87,22 @@ class TestLines(UnitTestCase):
                 fields = {f["fieldname"]: f for f in _custom(doctype)["custom_fields"]}
                 self.assertEqual(fields["diib"]["options"], "TR DIIB")
                 self.assertEqual(fields["gib_diib_line_code"]["length"], 11)
+                self.assertEqual(fields["gib_diib_line_code"]["read_only_depends_on"], f"eval:doc.{lines.LINE_CODE_FIXED}")
+                fixed = fields[lines.LINE_CODE_FIXED]
+                self.assertEqual((fixed["fieldtype"], fixed["hidden"], fixed["read_only"]), ("Check", 1, 1))
                 self.assertTrue(all(f["module"] == "Dahilde Isleme" for f in fields.values()))
-        (tanim,) = _custom("Item Customer Detail")["custom_fields"]
+        tanim, code = _custom("Item Customer Detail")["custom_fields"]
         self.assertEqual(tanim["fieldname"], "diib_tanim")
+        self.assertEqual((code["fieldname"], code["length"], code["insert_after"]), (lines.LINE_CODE, 11, "diib_tanim"))
 
     def test_every_parent_is_checked(self):
         parents = {t.removesuffix(" Item") for t in ITEM_TABLES}
         self.assertEqual(set(hooks.doc_events), parents)
+        for events in hooks.doc_events.values():  # the code is filled before the lines are checked
+            self.assertEqual(
+                events["validate"],
+                ["trtaxoffices.dahilde_isleme.lines.fill_line_codes", "trtaxoffices.dahilde_isleme.lines.validate_lines"],
+            )
         self.assertEqual(set(hooks.doctype_js), parents)
 
     def test_holder(self):
@@ -132,3 +141,60 @@ class TestLines(UnitTestCase):
         with patch.object(frappe, "get_all") as get_all:
             lines.validate_lines(doc)
         get_all.assert_not_called()
+
+
+class TestLineCodeFromItem(UnitTestCase):
+    """The line code from the item's Customer Items: the customer's row, else its group's."""
+
+    ITEM = "_Test DIIB Item"
+
+    def setUp(self):
+        frappe.db.savepoint("test_line_code")
+        self.addCleanup(frappe.db.rollback, save_point="test_line_code")
+        group = patch.object(frappe, "get_cached_value", side_effect=lambda dt, name, f: "_Test Group" if name != "_Test No Group" else None)
+        group.start()
+        self.addCleanup(group.stop)
+
+    def _row(self, idx, code, customer=None, group=None, item=None):
+        frappe.get_doc({
+            "doctype": "Item Customer Detail", "parenttype": "Item", "parentfield": "customer_items",
+            "parent": item or self.ITEM, "idx": idx, "customer_name": customer, "customer_group": group,
+            "ref_code": f"R{idx}", lines.LINE_CODE: code,
+        }).db_insert()
+
+    def test_customer_before_group(self):
+        self._row(1, "11111111111", group="_Test Group")
+        self._row(2, "22222222222", customer="_Test C1")
+        self._row(3, "33333333333", customer="_Test C2")
+        self.assertEqual(lines.customer_line_codes("_Test C1", [self.ITEM]), {self.ITEM: "22222222222"})
+        self.assertEqual(lines.customer_line_codes("_Test C3", [self.ITEM]), {self.ITEM: "11111111111"})
+
+    def test_no_code_and_no_group_give_nothing(self):
+        self._row(1, None, customer="_Test C1")
+        self._row(2, "33333333333", customer="_Test C2")
+        self._row(3, "44444444444")  # neither customer nor group: never matches a customer without a group
+        self.assertEqual(lines.customer_line_codes("_Test C1", [self.ITEM]), {})
+        self.assertEqual(lines.customer_line_codes("_Test No Group", [self.ITEM]), {})
+        self.assertEqual(lines.customer_line_codes(None, [self.ITEM]), {})
+
+    def _fill(self, doc, codes):
+        with patch.object(lines, "customer_line_codes", return_value=codes):
+            lines.fill_line_codes(doc)
+
+    def test_sales_lines_with_a_diib_take_the_code_read_only(self):
+        typed = frappe._dict(item_code="I1", gib_diib_line_code="99999999999")
+        doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[
+            frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="99999999999"),  # typed: the item's code wins
+            frappe._dict(item_code="I2", diib="D1", gib_diib_line_code="55555555555"),  # the item gives none: kept, editable
+            typed,  # no DİİB: left alone
+            frappe._dict(item_code="I1", gib_diib_line_code="12345678901", gib_diib_line_code_fixed=1),  # DİİB removed
+        ])
+        self._fill(doc, {"I1": "12345678901"})
+        self.assertEqual([(r.gib_diib_line_code, r.get(lines.LINE_CODE_FIXED)) for r in doc["items"]], [
+            ("12345678901", 1), ("55555555555", None), ("99999999999", None), (None, 0),
+        ])
+
+    def test_purchase_lines_are_left_alone(self):
+        row = frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="12345678901", gib_diib_line_code_fixed=1)
+        self._fill(frappe._dict(doctype="Purchase Invoice", company="Co", items=[row]), {})
+        self.assertEqual((row.gib_diib_line_code, row.gib_diib_line_code_fixed), ("12345678901", 1))

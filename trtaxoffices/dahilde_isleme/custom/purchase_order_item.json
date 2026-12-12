@@ -19,7 +19,7 @@
   },
   {
    "creation": "2026-12-12 10:00:00.000000",
-   "description": "Muafiyet kodu 702 (DİİB / geçici kabul kapsamında ihraç kayıtlı satış) için alıcının DİİB satır kodu, 11 karakter (GİB ALICIDIBSATIRKOD).",
+   "description": "Muafiyet kodu 702 (DİİB / geçici kabul kapsamında ihraç kayıtlı satış) için alıcının DİİB satır kodu, 11 karakter (GİB ALICIDIBSATIRKOD). Ürünün müşteri kaydından (Ürün → Müşteri Kalemleri) ya da gelen e-Faturadan geldiğinde değiştirilemez.",
    "doctype": "Custom Field",
    "dt": "Purchase Order Item",
    "fieldname": "gib_diib_line_code",
@@ -27,13 +27,32 @@
    "insert_after": "diib",
    "label": "DİİB Satır Kodu",
    "length": 11,
-   "modified": "2026-12-12 10:00:00.000000",
+   "modified": "2026-12-12 16:00:00.000000",
    "modified_by": "Administrator",
    "module": "Dahilde Isleme",
    "name": "Purchase Order Item-gib_diib_line_code",
    "no_copy": 0,
    "owner": "Administrator",
-   "print_hide": 1
+   "print_hide": 1,
+   "read_only_depends_on": "eval:doc.gib_diib_line_code_fixed"
+  },
+  {
+   "creation": "2026-12-12 16:00:00.000000",
+   "description": "DİİB Satır Kodu ürünün müşteri kaydından ya da gelen e-Faturadan geldi; satırda değiştirilemez.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Order Item",
+   "fieldname": "gib_diib_line_code_fixed",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "insert_after": "gib_diib_line_code",
+   "label": "DİİB Satır Kodu Kaynaktan",
+   "modified": "2026-12-12 16:00:00.000000",
+   "modified_by": "Administrator",
+   "module": "Dahilde Isleme",
+   "name": "Purchase Order Item-gib_diib_line_code_fixed",
+   "owner": "Administrator",
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "custom_perms": [],

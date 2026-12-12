@@ -5,9 +5,12 @@
 
 A sales document's lines may name only a submitted permit of its customer, a purchase document's
 only one of its own company: the permit belongs to whoever exports. The line code
-(``LINE_CODE``) is typed on the line; the same fieldnames on every sales and purchase item table
-let ERPNext's mapping carry both down from order to invoice. Apps that write the line code into an
-e-Belge (trebelge, code 702) read it through ``line_code``."""
+(``LINE_CODE``) comes from a source when there is one, and is then read-only on the line
+(``LINE_CODE_FIXED``): on a sales line with a DİİB, the item's Customer Items row for the customer,
+else for the customer's group (as ERPNext finds the customer's item code); on a received e-Fatura,
+the code the supplier wrote (trebelge). Otherwise it is typed. The same fieldnames on every sales
+and purchase item table let ERPNext's mapping carry them down from order to invoice. Apps that
+write the line code into an e-Belge (trebelge, code 702) read it through ``line_code``."""
 
 from __future__ import annotations
 
@@ -19,6 +22,7 @@ SALES = ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice")
 PURCHASE = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
 FIELD = "diib"
 LINE_CODE = "gib_diib_line_code"  # the buyer's DİİB line code; other apps read it through line_code
+LINE_CODE_FIXED = "gib_diib_line_code_fixed"  # the code came from a source; read-only on the line
 LINE_CODE_LENGTH = 11
 
 
@@ -63,3 +67,52 @@ def validate_lines(doc: Document, method: str | None = None) -> None:
                     row.idx, permit.belge_no, _(permit.party_type), permit.party, _(party_type), party or "-"
                 )
             )
+
+
+def customer_line_codes(customer: str | None, items: set[str] | list[str]) -> dict[str, str]:
+    """Item -> its DİİB line code for ``customer`` from the item's Customer Items: the customer's
+    row first, else the row of the customer's group (rows without a code are skipped)."""
+    items = [item for item in items if item]
+    if not customer or not items:
+        return {}
+    group = frappe.get_cached_value("Customer", customer, "customer_group")
+    holders = {"customer_name": customer, **({"customer_group": group} if group else {})}
+    rows = frappe.get_all(
+        "Item Customer Detail",
+        filters={"parenttype": "Item", "parent": ["in", items], LINE_CODE: ["is", "set"]},
+        or_filters=holders,
+        fields=["parent", "customer_name", LINE_CODE],
+        order_by="idx asc",
+    )
+    codes: dict[str, str] = {}
+    for row in sorted(rows, key=lambda r: r.customer_name != customer):  # the customer's own rows first
+        code = (row.get(LINE_CODE) or "").strip()
+        if code:
+            codes.setdefault(row.parent, code)
+    return codes
+
+
+def fill_line_codes(doc: Document, method: str | None = None) -> None:
+    """Sales lines with a DİİB take the item's line code for the customer, read-only. A code that
+    came from there goes when the line loses its DİİB or the item no longer gives one."""
+    if doc.doctype not in SALES:
+        return
+    rows = doc.get("items") or []
+    _party_type, customer = holder(doc)
+    codes = customer_line_codes(customer, {row.item_code for row in rows if row.get(FIELD)})
+    for row in rows:
+        code = codes.get(row.item_code) if row.get(FIELD) else None
+        if code:
+            setattr(row, LINE_CODE, code)
+            setattr(row, LINE_CODE_FIXED, 1)
+        elif row.get(LINE_CODE_FIXED):
+            setattr(row, LINE_CODE, None)
+            setattr(row, LINE_CODE_FIXED, 0)
+
+
+@frappe.whitelist()
+def line_code_for(item_code: str, customer: str) -> str | None:
+    """The item's DİİB line code for the customer, for the form (the server sets it again on save)."""
+    if not item_code or not frappe.has_permission("Item", "read", item_code):
+        return None
+    return customer_line_codes(customer, [item_code]).get(item_code)

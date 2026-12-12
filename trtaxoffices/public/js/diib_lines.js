@@ -33,3 +33,37 @@ function trtax_diib_holder(doc) {
 		},
 	});
 });
+
+// A sales line with a DİİB takes the item's line code for the customer (Item → Customer Items),
+// read-only; the server sets the same on save (trtaxoffices.dahilde_isleme.lines.fill_line_codes).
+function trtax_diib_line_code(frm, cdt, cdn) {
+	const row = locals[cdt][cdn];
+	const [, customer] = trtax_diib_holder(frm.doc);
+	const clear = () => {
+		if (row.gib_diib_line_code_fixed) {
+			frappe.model.set_value(cdt, cdn, { gib_diib_line_code: "", gib_diib_line_code_fixed: 0 });
+		}
+	};
+	if (!row.diib || !row.item_code || !customer) {
+		clear();
+		return;
+	}
+	frappe.call({
+		method: "trtaxoffices.dahilde_isleme.lines.line_code_for",
+		args: { item_code: row.item_code, customer: customer },
+		callback: (r) => {
+			if (r.message) {
+				frappe.model.set_value(cdt, cdn, { gib_diib_line_code: r.message, gib_diib_line_code_fixed: 1 });
+			} else {
+				clear();
+			}
+		},
+	});
+}
+
+["Quotation", "Sales Order", "Delivery Note", "Sales Invoice"].forEach((doctype) => {
+	frappe.ui.form.on(`${doctype} Item`, {
+		diib: trtax_diib_line_code,
+		item_code: trtax_diib_line_code,
+	});
+});
