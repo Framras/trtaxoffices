@@ -28,7 +28,7 @@ def _custom(doctype: str) -> dict:
 
 
 def _permit(**values):
-    doc = frappe.get_doc({"doctype": "TR DIIB", "belge_no": " 2026/D1-02896 ", "belge_tarihi": "2026-12-01", **values})
+    doc = frappe.get_doc({"doctype": "TR DIIB", "belge_no": " 2026/D1-00001 ", "belge_tarihi": "2026-12-01", **values})
     doc.name = "DIIB-2026-0001"
     return doc
 
@@ -40,7 +40,7 @@ class TestTRDIIB(UnitTestCase):
             patch.object(frappe.db, "get_value", side_effect=[frappe._dict(company_name="Our Co", tax_id="123"), None]) as get_value,
         ):
             doc.validate()
-        self.assertEqual((doc.party_name, doc.tax_id, doc.belge_no), ("Our Co", "123", "2026/D1-02896"))
+        self.assertEqual((doc.party_name, doc.tax_id, doc.belge_no), ("Our Co", "123", "2026/D1-00001"))
         self.assertEqual(get_value.call_args_list[0].args[:3], ("Company", "Our Company", ["company_name", "tax_id"]))
 
     def test_unknown_holder_is_refused(self):
@@ -58,7 +58,7 @@ class TestTRDIIB(UnitTestCase):
         filters = get_value.call_args_list[1].args[1]
         self.assertEqual(
             (filters["belge_no"], filters["party_type"], filters["party"], filters["docstatus"]),
-            ("2026/D1-02896", "Customer", "C1", ["<", 2]),
+            ("2026/D1-00001", "Customer", "C1", ["<", 2]),
         )
 
     def test_meta(self):
