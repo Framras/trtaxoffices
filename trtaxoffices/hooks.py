@@ -141,7 +141,8 @@ standard_queries = {"TR Tax Offices": "trtaxoffices.tax_offices.search"}
 # Connections of a company's permits (TR DIIB): see dahilde_isleme/dashboards.py.
 override_doctype_dashboards = {"Company": "trtaxoffices.dahilde_isleme.dashboards.company"}
 
-# DİİB on sales and purchase lines: see dahilde_isleme/lines.py.
+# DİİB on sales and purchase lines, and the line code from the item's Customer Items: see
+# dahilde_isleme/lines.py.
 _DIIB_DOCTYPES = (
     "Quotation",
     "Sales Order",
@@ -152,4 +153,12 @@ _DIIB_DOCTYPES = (
     "Purchase Invoice",
 )
 doctype_js = {doctype: "public/js/diib_lines.js" for doctype in _DIIB_DOCTYPES}
-doc_events = {doctype: {"validate": "trtaxoffices.dahilde_isleme.lines.validate_lines"} for doctype in _DIIB_DOCTYPES}
+doc_events = {
+    doctype: {
+        "validate": [
+            "trtaxoffices.dahilde_isleme.lines.fill_line_codes",
+            "trtaxoffices.dahilde_isleme.lines.validate_lines",
+        ]
+    }
+    for doctype in _DIIB_DOCTYPES
+}
