@@ -31,6 +31,16 @@ def line_code(row) -> str:
     return (row.get(LINE_CODE) or "").strip()
 
 
+def dotted_line_code(code: str | None) -> str:
+    """The line code as the DİİB prints it, for text written for people (notes): 26206176013 ->
+    26.2.06176.013 (year, type, serial, line). Stored and sent to GİB without dots; a value that is
+    not 11 digits is returned as it is."""
+    code = (code or "").strip()
+    if len(code) == LINE_CODE_LENGTH and code.isdigit():
+        return f"{code[:2]}.{code[2]}.{code[3:8]}.{code[8:]}"
+    return code
+
+
 def holder(doc: Document) -> tuple[str, str | None]:
     """(holder type, holder) whose permits the document's lines may name."""
     if doc.doctype in PURCHASE:
