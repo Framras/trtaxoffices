@@ -25,6 +25,8 @@
   "ongorulen_ihracat",
   "column_break_forecast",
   "ongorulen_ithalat",
+  "section_break_lines",
+  "lines",
   "amended_from"
  ],
  "fields": [
@@ -152,6 +154,19 @@
    "options": "currency"
   },
   {
+   "fieldname": "section_break_lines",
+   "fieldtype": "Section Break",
+   "label": "DİİB Satırları"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "DİİB'deki satırlar: Satır Kodu bu DİİB'de bir kez olur. Belge satırlarında DİİB seçildikten sonra bunlardan biri seçilir. DİİB onaylandıktan sonra da düzeltilebilir (Md.19).",
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Satırlar",
+   "options": "TR DIIB Line"
+  },
+  {
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Amended From",
@@ -164,7 +179,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-13 17:00:00.000000",
+ "modified": "2026-12-13 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Dahilde Isleme",
  "name": "TR DIIB",
