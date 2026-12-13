@@ -9,10 +9,19 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
+from frappe.contacts.doctype.address.address import get_default_address, render_address
 from frappe.model.document import Document
+from frappe.utils import flt
+
+from trtaxoffices.nace.sync import CODE as NACE
+from trtaxoffices.nace.sync import DIVISION  # Sektör: a NACE division, as the Ministry's list prints it
 
 # Holder type -> (name field, tax id field) of the holder's own DocType.
 HOLDERS = {"Customer": ("customer_name", "tax_id"), "Company": ("company_name", "tax_id")}
+# The holder's tax office (trtaxoffices' custom field on Customer and Company).
+TAX_OFFICE = "vergi_dairesi"
+# Forecast amounts: a permit issued to one of our own companies only.
+FORECASTS = ("ongorulen_ihracat", "ongorulen_ithalat")
 
 
 class TRDIIB(Document):
@@ -24,42 +33,72 @@ class TRDIIB(Document):
     if TYPE_CHECKING:
         from frappe.types import DF
 
+        address: DF.Link | None
+        address_display: DF.TextEditor | None
         amended_from: DF.Link | None
         belge_no: DF.Data
         belge_tarihi: DF.Date
+        currency: DF.Link | None
+        ongorulen_ihracat: DF.Currency
+        ongorulen_ithalat: DF.Currency
         party: DF.DynamicLink
         party_name: DF.Data | None
         party_type: DF.Literal["Customer", "Company"]
+        sektor: DF.Link | None
         tax_id: DF.Data | None
+        vergi_dairesi: DF.Link | None
     # end: auto-generated types
 
     def validate(self) -> None:
         self.belge_no = (self.belge_no or "").strip()
         self.set_holder_details()
+        self.set_address()
+        self.validate_sector()
+        self.validate_forecasts()
         self.validate_unique_number()
 
     def set_holder_details(self) -> None:
-        """The holder's name and tax id, as they are when the permit is saved."""
+        """The holder's name, tax office and tax id, as they are when the permit is saved."""
         if self.party_type not in HOLDERS:
             frappe.throw(_("Hak Sahibi Türü Müşteri ya da Şirket olmalı."))
         name_field, tax_field = HOLDERS[self.party_type]
-        holder = frappe.db.get_value(self.party_type, self.party, [name_field, tax_field], as_dict=True)
+        holder = frappe.db.get_value(self.party_type, self.party, [name_field, TAX_OFFICE, tax_field], as_dict=True)
         if not holder:
             frappe.throw(_("{0} {1} bulunamadı.").format(_(self.party_type), self.party))
         self.party_name = holder.get(name_field)
+        self.vergi_dairesi = holder.get(TAX_OFFICE)
         self.tax_id = holder.get(tax_field)
 
+    def set_address(self) -> None:
+        """One of the holder's addresses; its primary one when none is chosen."""
+        if self.address and not frappe.db.exists(
+            "Dynamic Link",
+            {"parenttype": "Address", "parent": self.address, "link_doctype": self.party_type, "link_name": self.party},
+        ):
+            frappe.throw(_("{0} adresi {1} hak sahibine ait değil.").format(self.address, self.party_name or self.party))
+        self.address = self.address or get_default_address(self.party_type, self.party)
+        self.address_display = render_address(self.address, check_permissions=False) if self.address else None
+
+    def validate_sector(self) -> None:
+        """The sector is a NACE division (the version it was chosen from is kept)."""
+        if self.sektor and frappe.db.get_value(NACE, self.sektor, "level") != DIVISION:
+            frappe.throw(_("Sektör bir NACE bölümü (2 haneli kod) olmalı: {0}.").format(self.sektor))
+
+    def validate_forecasts(self) -> None:
+        """Forecast export and import are asked of our own company's permit only."""
+        if self.party_type != "Company":
+            for fieldname in FORECASTS:
+                self.set(fieldname, 0)
+            return
+        for fieldname in FORECASTS:
+            if flt(self.get(fieldname)) <= 0:
+                frappe.throw(_("{0} girilmeli.").format(_(self.meta.get_label(fieldname))))
+
     def validate_unique_number(self) -> None:
-        """One live permit per number and holder; a cancelled one may be amended under the same number."""
+        """One live permit per number; a cancelled one may be amended under the same number."""
         same = frappe.db.get_value(
             "TR DIIB",
-            {
-                "belge_no": self.belge_no,
-                "party_type": self.party_type,
-                "party": self.party,
-                "docstatus": ["<", 2],
-                "name": ["!=", self.name or ""],
-            },
+            {"belge_no": self.belge_no, "docstatus": ["<", 2], "name": ["!=", self.name or ""]},
         )
         if same:
-            frappe.throw(_("{0} için {1} numaralı DİİB zaten kayıtlı: {2}.").format(self.party_name or self.party, self.belge_no, same))
+            frappe.throw(_("{0} numaralı DİİB zaten kayıtlı: {1}.").format(self.belge_no, same))
