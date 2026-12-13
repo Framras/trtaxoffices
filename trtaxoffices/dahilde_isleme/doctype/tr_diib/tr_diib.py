@@ -2,8 +2,10 @@
 # See license.txt
 
 """Dahilde İşleme İzin Belgesi (DİİB): the header of a permit the Ministry of Trade issues to a
-company, a customer or one of our own companies. Number and date are fixed once submitted; a wrong
-one is cancelled and amended. Document lines name it (field ``diib``, see ``trtaxoffices.diib``)."""
+company, a customer or one of our own companies, with its own lines (``lines``, TR DIIB Line). Number
+and date are fixed once submitted; a wrong one is cancelled and amended. The lines stay editable
+until the permit is closed (2006/12 Md.19). Document lines name the permit (field ``diib``) and one
+of its lines (``diib_line``), see ``trtaxoffices.dahilde_isleme.lines``."""
 
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from frappe.contacts.doctype.address.address import get_default_address, render_
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from trtaxoffices.dahilde_isleme import lines as document_lines
 from trtaxoffices.nace.sync import CODE as NACE
 from trtaxoffices.nace.sync import DIVISION  # Sektör: a NACE division, as the Ministry's list prints it
 
@@ -33,12 +36,15 @@ class TRDIIB(Document):
     if TYPE_CHECKING:
         from frappe.types import DF
 
+        from trtaxoffices.dahilde_isleme.doctype.tr_diib_line.tr_diib_line import TRDIIBLine
+
         address: DF.Link | None
         address_display: DF.TextEditor | None
         amended_from: DF.Link | None
         belge_no: DF.Data
         belge_tarihi: DF.Date
         currency: DF.Link | None
+        lines: DF.Table[TRDIIBLine]
         ongorulen_ihracat: DF.Currency
         ongorulen_ithalat: DF.Currency
         party: DF.DynamicLink
@@ -56,6 +62,39 @@ class TRDIIB(Document):
         self.validate_sector()
         self.validate_forecasts()
         self.validate_unique_number()
+        self.validate_lines()
+
+    def before_update_after_submit(self) -> None:
+        """Only the lines change after submit (Md.19): they are checked as on save."""
+        self.validate_lines()
+
+    def validate_lines(self) -> None:
+        """Each line's code is 11 digits, stored without dots, once per permit. A line that document
+        lines name (``diib_line``) cannot be removed: they would name a line that no longer exists."""
+        seen: dict[str, int] = {}
+        for line in self.get("lines") or []:
+            line.line_code = (line.line_code or "").replace(".", "").replace(" ", "")
+            if len(line.line_code) != document_lines.LINE_CODE_LENGTH or not line.line_code.isdigit():
+                frappe.throw(_("Satır {0}: Satır Kodu 11 rakam olmalı: {1}.").format(line.idx, line.line_code))
+            if line.line_code in seen:
+                frappe.throw(
+                    _("Satır {0}: {1} Satır Kodu bu DİİB'de {2}. satırda zaten var.").format(
+                        line.idx, line.line_code, seen[line.line_code]
+                    )
+                )
+            seen[line.line_code] = line.idx
+        before = self.get_doc_before_save()
+        if not before:
+            return
+        kept = {line.name for line in self.get("lines") or []}
+        removed = {line.name: line.line_code for line in before.get("lines") or [] if line.name not in kept}
+        used = document_lines.lines_in_use(list(removed))
+        if used:
+            frappe.throw(
+                _("Belge satırlarında kullanılan DİİB satırları silinemez: {0}.").format(
+                    "; ".join(f"{removed[name]} ({', '.join(docs)})" for name, docs in sorted(used.items()))
+                )
+            )
 
     def set_holder_details(self) -> None:
         """The holder's name, tax office and tax id, as they are when the permit is saved."""
