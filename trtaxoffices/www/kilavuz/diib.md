@@ -15,30 +15,29 @@ Bir DİİB, ya müşterimizin (Customer) ya da kendi şirketimizin (Company) bel
 | **Sektör** | İsteğe bağlı. TÜİK NACE listesinin bir **bölümü** (2 haneli kod), Bakanlığın DİİB listesindeki gibi |
 | **Öngörülen İhracat / İthalat ($)** | Yalnız şirketimizin DİİB'inde görünür ve zorunludur |
 
-## DİİB satırları (TR DIIB Line)
+## DİİB satırları
 
-Her satır DİİB'deki bir kalem tanımıdır ve yalnız o DİİB için geçerlidir. Kalem kartında (Item) DİİB bilgisi tutulmaz.
+DİİB formundaki **Satırlar** tablosu. Her satır DİİB'deki bir madde tanımıdır ve yalnız o DİİB için geçerlidir; ürünlere (Item) bağlı değildir, kalem kartında DİİB bilgisi tutulmaz.
 
 | Alan | Açıklama |
 | --- | --- |
 | **Satır Kodu** | 11 rakam: DİİB'de `26.2.06176.013` yazan kod `26206176013` olarak saklanır. Bir DİİB'de aynı kod bir kez olur |
 | **DİİB Tanım** | DİİB'deki madde adı; faturada ve 702 notunda yazılır |
-| **Kalemler** | Bu satırın kapsadığı kendi kalemlerimiz; birden çok seçilebilir. Bir kalem bir DİİB'de yalnız bir satırda olabilir |
 | GTİP, Miktar, Birim | Bilgi için |
 
-Satırlar DİİB'in **Bağlantılar** bölümünde listelenir ve oradan eklenir. DİİB onaylandıktan sonra da düzeltilebilir (Md.19); iptal edilmiş DİİB'in satırı değiştirilemez.
+DİİB onaylandıktan sonra da satırlar eklenip düzeltilebilir (Md.19): **Güncelle** ile kaydedilir. Belge satırlarında seçilmiş bir DİİB satırı silinemez.
 
 ## Belgelerde DİİB
 
-Belge satırında **DİİB** seçilince, satırdaki kaleme göre o DİİB'in satır kodu (**DİİB Satır Kodu**) ve **DİİB Tanım** gelir.
+Belge satırında önce **DİİB**, sonra o DİİB'in satırlarından biri (**DİİB Satırı**) seçilir; listede satır kodu ve DİİB Tanım görünür, koda ya da tanıma göre aranabilir. Seçilen satırın kodu (**DİİB Satır Kodu**) ve **DİİB Tanım** belge satırına gelir. DİİB değişince seçilen satır boşalır.
 
 | Belge | Seçilebilen DİİB | Satır kodu |
 | --- | --- | --- |
-| Teklif, Satış Siparişi, İrsaliye, Satış Faturası | Müşterinin onaylı DİİB'leri | Yalnız DİİB'den gelir, elle yazılmaz. DİİB'de kalem yoksa boş kalır |
-| Satın Alma Siparişi, Alış İrsaliyesi, Alış Faturası | Şirketin onaylı DİİB'leri | DİİB'den gelir; DİİB'de kalem yoksa elle yazılabilir. Gelen e-Faturadan gelen kod değiştirilemez |
-| Stok Hareketi, Malzeme Talebi, Toplama Listesi | Herhangi bir onaylı DİİB (isteğe bağlı) | DİİB'den gelir; DİİB'de kalem yoksa elle yazılabilir |
+| Teklif, Satış Siparişi, İrsaliye, Satış Faturası | Müşterinin onaylı DİİB'leri | Yalnız seçilen DİİB satırından gelir, elle yazılmaz. Satır seçilmezse boş kalır |
+| Satın Alma Siparişi, Alış İrsaliyesi, Alış Faturası | Şirketin onaylı DİİB'leri | Seçilen DİİB satırından gelir; satır seçilmezse elle yazılabilir. Gelen e-Faturadan gelen kod değiştirilemez ve DİİB'in aynı kodlu satırını kendisi seçer |
+| Stok Hareketi, Malzeme Talebi, Toplama Listesi | Herhangi bir onaylı DİİB (isteğe bağlı) | Seçilen DİİB satırından gelir; satır seçilmezse elle yazılabilir |
 
-Aynı kalem bir belgede birden çok satırda olabilir; her satır kendi DİİB'ine göre doldurulur.
+Alanlar her belgede aynı adlıdır; siparişten faturaya taşınır. DİİB'de bir satırın kodu ya da tanımı düzeltilirse belge satırı bir sonraki kayıtta yenisini alır.
 
 ## NACE faaliyet kodları (TR NACE)
 

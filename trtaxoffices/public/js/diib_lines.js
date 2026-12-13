@@ -3,7 +3,8 @@
 
 // A line's DİİB: the customer's submitted permits on sales documents, the company's on purchase
 // documents, any submitted permit on stock documents (the server checks the same,
-// trtaxoffices.dahilde_isleme.lines).
+// trtaxoffices.dahilde_isleme.lines). Its DİİB line: one of the chosen permit's own lines.
+const TRTAX_SALES = ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice"];
 const TRTAX_PURCHASE = ["Purchase Order", "Purchase Receipt", "Purchase Invoice"];
 const TRTAX_STOCK = ["Stock Entry", "Material Request", "Pick List"];
 const TRTAX_ITEMS = { "Pick List": "locations" };
@@ -21,33 +22,27 @@ function trtax_diib_holder(doc) {
 	return ["Customer", doc.customer];
 }
 
-[
-	"Quotation",
-	"Sales Order",
-	"Delivery Note",
-	"Sales Invoice",
-	"Purchase Order",
-	"Purchase Receipt",
-	"Purchase Invoice",
-	...TRTAX_STOCK,
-].forEach((doctype) => {
+[...TRTAX_SALES, ...TRTAX_PURCHASE, ...TRTAX_STOCK].forEach((doctype) => {
 	frappe.ui.form.on(doctype, {
 		setup(frm) {
-			frm.set_query("diib", TRTAX_ITEMS[doctype] || "items", (doc) => {
+			const table = TRTAX_ITEMS[doctype] || "items";
+			frm.set_query("diib", table, (doc) => {
 				const [party_type, party] = trtax_diib_holder(doc);
 				if (!party_type) return { filters: { docstatus: 1 } };
 				return { filters: { docstatus: 1, party_type: party_type, party: party || "" } };
 			});
+			frm.set_query("diib_line", table, (doc, cdt, cdn) => ({
+				query: "trtaxoffices.dahilde_isleme.lines.search_lines",
+				filters: { diib: locals[cdt][cdn].diib || "" },
+			}));
 		},
 	});
 });
 
-// A line that names a DİİB gets the code and Tanım of the DİİB's line for its item; the server sets
-// the same on save (trtaxoffices.dahilde_isleme.lines.fill_line_codes). Sales lines take the code
-// only from there; purchase and stock lines keep a typed code when the DİİB does not list the item,
-// and purchase lines keep a received e-Fatura's code.
-const TRTAX_SALES = ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice"];
-
+// The chosen DİİB line gives the line its code and Tanım; the server sets the same on save
+// (trtaxoffices.dahilde_isleme.lines.fill_line_codes). Sales lines take the code only from there;
+// purchase and stock lines keep a typed code when no line is chosen, and purchase lines keep a
+// received e-Fatura's code.
 function trtax_diib_line(frm, cdt, cdn) {
 	const row = locals[cdt][cdn];
 	const apply = (line) => {
@@ -58,13 +53,13 @@ function trtax_diib_line(frm, cdt, cdn) {
 			frappe.model.set_value(cdt, cdn, "gib_diib_line_code", line.line_code);
 		}
 	};
-	if (!row.diib || !row.item_code) {
+	if (!row.diib || !row.diib_line) {
 		apply(null);
 		return;
 	}
 	frappe.call({
 		method: "trtaxoffices.dahilde_isleme.lines.line_for",
-		args: { diib: row.diib, item_code: row.item_code },
+		args: { diib: row.diib, diib_line: row.diib_line },
 		callback: (r) => apply(r.message),
 	});
 }
@@ -81,5 +76,15 @@ function trtax_diib_line(frm, cdt, cdn) {
 	"Material Request Item",
 	"Pick List Item",
 ].forEach((child) => {
-	frappe.ui.form.on(child, { diib: trtax_diib_line, item_code: trtax_diib_line });
+	frappe.ui.form.on(child, {
+		diib(frm, cdt, cdn) {
+			// Another DİİB: its lines are other lines.
+			if (locals[cdt][cdn].diib_line) {
+				frappe.model.set_value(cdt, cdn, "diib_line", "");
+			} else {
+				trtax_diib_line(frm, cdt, cdn);
+			}
+		},
+		diib_line: trtax_diib_line,
+	});
 });

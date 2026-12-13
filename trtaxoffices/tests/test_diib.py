@@ -139,6 +139,8 @@ class TestLines(UnitTestCase):
             with self.subTest(doctype=doctype):
                 fields = {f["fieldname"]: f for f in _custom(doctype)["custom_fields"]}
                 self.assertEqual(fields["diib"]["options"], "TR DIIB")
+                # the permit's own line, chosen after the permit; no Item decides it
+                self.assertEqual((fields[lines.PERMIT_LINE_FIELD]["options"], fields[lines.PERMIT_LINE_FIELD]["insert_after"]), ("TR DIIB Line", "diib"))
                 self.assertEqual(fields["gib_diib_line_code"]["length"], 11)
                 if ITEM_TABLES[doctype] in lines.SALES:  # only from the item: always read-only
                     self.assertEqual(fields["gib_diib_line_code"]["read_only"], 1)
@@ -222,97 +224,110 @@ class TestLines(UnitTestCase):
 
 
 class TestPermitLines(UnitTestCase):
-    """A permit's own lines (TR DIIB Line): a unique 11-digit code each, an item on one line only."""
+    """A permit's own lines (TR DIIB → Satırlar): a unique 11-digit code each, bound to no Item."""
 
-    def _line(self, code="26.2.06176.013", items=("I1", "I2")):
-        return frappe.get_doc({
-            "doctype": "TR DIIB Line", "diib": "D1", "line_code": code, "tanim": "T", "items": [{"item": item} for item in items],
-        })
-
-    def _validate(self, line, other_code=None, taken=()):
-        def get_all(doctype, filters=None, fields=None, **kwargs):
-            if doctype == lines.PERMIT_LINE_ITEM:
-                return [frappe._dict(item=item, parent="L9") for item in taken]
-            if kwargs.get("as_list"):
-                return [("L9", "26206176099")]
-            return ["L9"]
-
-        with (
-            patch.object(frappe.db, "get_value", side_effect=lambda dt, *a, **k: 1 if dt == "TR DIIB" else other_code),
-            patch.object(frappe, "get_all", side_effect=get_all),
-        ):
-            line.validate()
+    def _permit(self, *codes, before=None):
+        doc = _permit(party_type="Customer", party="C1", lines=[{"line_code": code, "tanim": "T"} for code in codes])
+        for idx, line in enumerate(doc.lines, start=1):
+            line.idx, line.name = idx, f"L{idx}"
+        doc._doc_before_save = before
+        return doc
 
     def test_codes_are_stored_without_dots(self):
-        line = self._line()
-        self._validate(line)
-        self.assertEqual(line.line_code, "26206176013")
+        doc = self._permit("26.2.06176.013", "26206176014")
+        doc.validate_lines()
+        self.assertEqual([line.line_code for line in doc.lines], ["26206176013", "26206176014"])
 
     def test_refused(self):
-        for case, line, kwargs in (
-            ("not 11 digits", self._line(code="2620617601"), {}),
-            ("same code on the permit", self._line(), {"other_code": "L9"}),
-            ("item twice on the line", self._line(items=("I1", "I1")), {}),
-            ("item on another line", self._line(), {"taken": ("I2",)}),
-        ):
+        for case, codes in (("not 11 digits", ("2620617601",)), ("same code twice", ("26.2.06176.013", "26206176013"))):
             with self.subTest(case=case), self.assertRaises(frappe.ValidationError):
-                self._validate(line, **kwargs)
+                self._permit(*codes).validate_lines()
 
-    def test_a_cancelled_permits_lines_are_closed(self):
-        line = self._line()
-        with patch.object(frappe.db, "get_value", return_value=2), self.assertRaises(frappe.ValidationError):
-            line.validate_permit()
+    def test_lines_change_after_submit_and_are_checked(self):
+        with patch.object(lines, "lines_in_use", return_value={}):
+            with self.assertRaises(frappe.ValidationError):
+                self._permit("1").before_update_after_submit()
+
+    def test_a_line_in_use_is_not_removed(self):
+        before = self._permit("26206176013", "26206176014")
+        doc = self._permit("26206176013", before=before)
+        with patch.object(lines, "lines_in_use", return_value={"L2": ["Sales Invoice SI-1"]}) as in_use, self.assertRaises(frappe.ValidationError):
+            doc.validate_lines()
+        in_use.assert_called_once_with(["L2"])
+        with patch.object(lines, "lines_in_use", return_value={}):
+            doc.validate_lines()  # unused: removed
 
     def test_meta(self):
         meta = frappe.get_meta("TR DIIB Line")
-        self.assertFalse(meta.istable or meta.is_submittable)
-        self.assertEqual((meta.get_field("diib").options, meta.get_field("items").fieldtype), ("TR DIIB", "Table MultiSelect"))
-        self.assertEqual(frappe.get_meta("TR DIIB Line Item").get_field("item").options, "Item")
-        self.assertIn("TR DIIB Line", frappe.get_meta("TR DIIB").get_dashboard_data().transactions[0]["items"])
+        self.assertTrue(meta.istable)
+        self.assertFalse([f for f in meta.fields if f.options == "Item" or f.fieldtype in ("Table", "Table MultiSelect")])
+        self.assertTrue(all(f.allow_on_submit for f in meta.fields if f.fieldtype not in ("Column Break", "Section Break")))
+        table = frappe.get_meta("TR DIIB").get_field("lines")
+        self.assertEqual((table.fieldtype, table.options, table.allow_on_submit), ("Table", "TR DIIB Line", 1))
+        self.assertFalse(frappe.db.exists("DocType", "TR DIIB Line Item"))
 
 
 class TestLineFromPermit(UnitTestCase):
-    """A document line gets the code and Tanım of its permit's line for its item."""
+    """A document line gets the code and Tanım of its permit's chosen line."""
 
-    LINE = frappe._dict(line_code="12345678901", tanim="Tampon")
+    LINES = {"D1": [frappe._dict(name="L1", line_code="12345678901", tanim="Tampon"), frappe._dict(name="L2", line_code="12345678902", tanim="Conta")]}
 
-    def _fill(self, doc, found):
-        with patch.object(lines, "permit_lines", return_value=found) as permit_lines:
+    def _fill(self, doc):
+        with patch.object(lines, "permit_lines", return_value=self.LINES) as permit_lines:
             lines.fill_line_codes(doc)
         return permit_lines.call_args.args[0]
 
-    def test_sales_lines_only_from_the_permit(self):
+    def test_sales_lines_only_from_the_chosen_line(self):
         doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[
-            frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="99999999999"),  # typed or imported: replaced
-            frappe._dict(item_code="I1", gib_diib_line_code="12345678901", diib_tanim="X"),  # no DİİB: cleared
-            frappe._dict(item_code="I2", diib="D1", gib_diib_line_code="55555555555"),  # the permit has no line for it
+            frappe._dict(item_code="I1", diib="D1", diib_line="L1", gib_diib_line_code="99999999999"),  # typed or imported: replaced
+            frappe._dict(item_code="I1", diib_line="L1", gib_diib_line_code="12345678901", diib_tanim="X"),  # no DİİB: cleared
+            frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="12345678902"),  # no line chosen: a code chooses none
         ])
-        asked = self._fill(doc, {("D1", "I1"): self.LINE})
-        self.assertEqual(asked, {("D1", "I1"), (None, "I1"), ("D1", "I2")})
-        self.assertEqual([(r.gib_diib_line_code, r.diib_tanim) for r in doc["items"]], [
-            ("12345678901", "Tampon"), (None, None), (None, None),
+        self.assertEqual(self._fill(doc), {"D1", None})
+        self.assertEqual([(r.diib_line, r.gib_diib_line_code, r.diib_tanim) for r in doc["items"]], [
+            ("L1", "12345678901", "Tampon"), (None, None, None), (None, None, None),
         ])
+
+    def test_the_same_item_takes_any_line(self):
+        doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[
+            frappe._dict(item_code="I1", diib="D1", diib_line="L1"), frappe._dict(item_code="I1", diib="D1", diib_line="L2"),
+        ])
+        self._fill(doc)
+        self.assertEqual([r.gib_diib_line_code for r in doc["items"]], ["12345678901", "12345678902"])
+
+    def test_a_line_of_another_permit_is_refused(self):
+        doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[frappe._dict(idx=1, item_code="I1", diib="D1", diib_line="L9")])
+        with self.assertRaises(frappe.ValidationError):
+            self._fill(doc)
 
     def test_purchase_and_stock_lines_keep_a_typed_or_received_code(self):
         for doctype, table in (("Purchase Invoice", "items"), ("Stock Entry", "items"), ("Pick List", "locations")):
             with self.subTest(doctype=doctype):
                 rows = [
-                    frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="99999999999"),  # the permit's wins
-                    frappe._dict(item_code="I2", diib="D1", gib_diib_line_code="55555555555"),  # not listed: kept
-                    frappe._dict(item_code="I1", diib="D1", gib_diib_line_code="77777777777", gib_diib_line_code_fixed=1),
+                    frappe._dict(diib="D1", diib_line="L1", gib_diib_line_code="99999999999"),  # the chosen line's wins
+                    frappe._dict(diib="D1", gib_diib_line_code="55555555555"),  # no such line: kept
+                    frappe._dict(diib="D1", gib_diib_line_code="12345678902", gib_diib_line_code_fixed=1),  # received: chooses L2
+                    frappe._dict(diib="D1", diib_line="L1", gib_diib_line_code="77777777777", gib_diib_line_code_fixed=1),
                 ]
-                self._fill(frappe._dict(doctype=doctype, company="Co", **{table: rows}), {("D1", "I1"): self.LINE})
-                self.assertEqual([(r.gib_diib_line_code, r.diib_tanim) for r in rows], [
-                    ("12345678901", "Tampon"), ("55555555555", None), ("77777777777", "Tampon"),
+                self._fill(frappe._dict(doctype=doctype, company="Co", **{table: rows}))
+                self.assertEqual([(r.diib_line, r.gib_diib_line_code, r.diib_tanim) for r in rows], [
+                    ("L1", "12345678901", "Tampon"), (None, "55555555555", None), ("L2", "12345678902", "Conta"), ("L1", "77777777777", "Tampon"),
                 ])
 
     def test_permit_lines_reads_only_the_named_permits(self):
-        def get_all(doctype, filters=None, fields=None, **kwargs):
-            if doctype == lines.PERMIT_LINE_ITEM:
-                return [frappe._dict(parent="L1", item="I1"), frappe._dict(parent="L2", item="I1"), frappe._dict(parent="L3", item="I2")]
-            return [frappe._dict(name="L1", diib="D1", **self.LINE), frappe._dict(name="L2", diib="D2", line_code="2", tanim="")]
+        with patch.object(frappe, "get_all", return_value=[frappe._dict(parent="D1", **self.LINES["D1"][0])]) as get_all:
+            found = lines.permit_lines({"D1", "D2", None})
+        self.assertEqual(get_all.call_args.kwargs["filters"], {"parenttype": "TR DIIB", "parentfield": "lines", "parent": ["in", ["D1", "D2"]]})
+        self.assertEqual([line.name for line in found["D1"]], ["L1"])
+        self.assertEqual(found["D2"], [])
+        self.assertEqual(lines.permit_lines({None}), {})
 
-        with patch.object(frappe, "get_all", side_effect=get_all):
-            found = lines.permit_lines({("D1", "I1"), ("D1", "I2"), (None, "I1"), ("D1", None)})
-        self.assertEqual(found, {("D1", "I1"): frappe._dict(name="L1", diib="D1", **self.LINE)})
-        self.assertEqual(lines.permit_lines({(None, "I1")}), {})
+    def test_search_needs_a_readable_permit(self):
+        with patch.object(frappe, "has_permission", return_value=False), patch.object(frappe, "get_all") as get_all:
+            self.assertEqual(lines.search_lines("TR DIIB Line", "", "name", 0, 20, {"diib": "D1"}), [])
+            self.assertEqual(lines.search_lines("TR DIIB Line", "", "name", 0, 20, {}), [])
+        get_all.assert_not_called()
+        with patch.object(frappe, "has_permission", return_value=True), patch.object(frappe, "get_all", return_value=[]) as get_all:
+            lines.search_lines("TR DIIB Line", "26.2.06176.013", "name", 0, 20, '{"diib": "D1"}')
+        self.assertEqual(get_all.call_args.kwargs["filters"]["parent"], "D1")
+        self.assertIn(["line_code", "like", "%26206176013%"], get_all.call_args.kwargs["or_filters"])
