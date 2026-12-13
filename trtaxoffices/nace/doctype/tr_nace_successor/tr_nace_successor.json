@@ -1,0 +1,40 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 13:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "successor",
+  "successor_description"
+ ],
+ "fields": [
+  {
+   "fieldname": "successor",
+   "fieldtype": "Link",
+   "label": "Yeni Kod",
+   "options": "TR NACE",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fetch_from": "successor.description",
+   "fieldname": "successor_description",
+   "fieldtype": "Small Text",
+   "label": "Tanım",
+   "in_list_view": 1,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "NACE",
+ "name": "TR NACE Successor",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 0,
+ "permissions": []
+}

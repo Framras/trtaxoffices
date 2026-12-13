@@ -132,11 +132,16 @@ app_license = "MIT"
 
 # Tax offices are not fixtures: Frappe would import them over the users' "Disabled" on every
 # migrate. trtaxoffices.tax_offices.sync adds and closes them, and leaves what users set.
-after_install = "trtaxoffices.tax_offices.sync"
-after_migrate = "trtaxoffices.tax_offices.sync"
+after_install = ["trtaxoffices.tax_offices.sync", "trtaxoffices.nace.sync.enqueue"]
+after_migrate = ["trtaxoffices.tax_offices.sync", "trtaxoffices.nace.sync.enqueue"]
+
+# The user manual (www/kilavuz), from ERPNext's Help menu.
+standard_help_items = [
+    {"item_label": "DİİB ve NACE Kılavuzu", "item_type": "Route", "route": "/kilavuz/diib", "is_standard": 1},
+]
 
 # Forms offer only offices neither the user nor GİB closed.
-standard_queries = {"TR Tax Offices": "trtaxoffices.tax_offices.search"}
+standard_queries = {"TR Tax Offices": "trtaxoffices.tax_offices.search", "TR NACE": "trtaxoffices.nace.sync.search"}
 
 # Connections of a company's permits (TR DIIB): see dahilde_isleme/dashboards.py.
 override_doctype_dashboards = {"Company": "trtaxoffices.dahilde_isleme.dashboards.company"}
@@ -151,6 +156,9 @@ _DIIB_DOCTYPES = (
     "Purchase Order",
     "Purchase Receipt",
     "Purchase Invoice",
+    "Stock Entry",
+    "Material Request",
+    "Pick List",
 )
 doctype_js = {doctype: "public/js/diib_lines.js" for doctype in _DIIB_DOCTYPES}
 doc_events = {

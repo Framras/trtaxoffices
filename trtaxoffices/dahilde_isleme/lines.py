@@ -4,11 +4,17 @@
 """DİİB on document lines (item field ``diib``, Link to TR DIIB).
 
 A sales document's lines may name only a submitted permit of its customer, a purchase document's
-only one of its own company: the permit belongs to whoever exports. The line code
-(``LINE_CODE``) on a sales line is defined only on the item: its Customer Items row for the
-customer, else for the customer's group (as ERPNext finds the customer's item code). The line shows
-it read-only and every save sets it again, so nothing typed or imported stays. On a purchase line
-it is typed, except a received e-Fatura's code (trebelge), which is read-only (``LINE_CODE_FIXED``).
+only one of its own company: the permit belongs to whoever exports. Stock documents (Stock Entry,
+Material Request, Pick List) may name any submitted permit, optionally.
+
+A permit's lines (TR DIIB Line, linked to the permit) each have their own line code and DİİB Tanım
+and list the items they hold for; an item is on at most one line of a permit. A document line that names a
+permit gets the code (``LINE_CODE``) and Tanım (``TANIM``) of the permit's line for its item:
+- sales lines: only from there, shown read-only and set again on every save, so nothing typed or
+  imported stays;
+- purchase lines: from there too, except a received e-Fatura's code (trebelge), which stays
+  read-only (``LINE_CODE_FIXED``); a code typed for an item the permit does not list stays;
+- stock lines: from there when the permit lists the item, else as typed.
 The same fieldnames on every item table let ERPNext's mapping carry them from order to invoice.
 Apps that write the line code into an e-Belge (trebelge, code 702) read it through ``line_code``."""
 
@@ -20,10 +26,16 @@ from frappe.model.document import Document
 
 SALES = ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice")
 PURCHASE = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
+# Stock documents: a line may name any submitted permit (a customer's or our own), optionally.
+STOCK = ("Stock Entry", "Material Request", "Pick List")
+ITEMS = {"Pick List": "locations"}  # the item table of a document, when it is not "items"
 FIELD = "diib"
 LINE_CODE = "gib_diib_line_code"  # the buyer's DİİB line code; other apps read it through line_code
 LINE_CODE_FIXED = "gib_diib_line_code_fixed"  # purchase lines: the code came from a received e-Fatura
 LINE_CODE_LENGTH = 11
+TANIM = "diib_tanim"  # the permit line's DİİB Tanım, read-only on every line
+PERMIT_LINE = "TR DIIB Line"
+PERMIT_LINE_ITEM = "TR DIIB Line Item"
 
 
 def line_code(row) -> str:
@@ -41,8 +53,15 @@ def dotted_line_code(code: str | None) -> str:
     return code
 
 
-def holder(doc: Document) -> tuple[str, str | None]:
-    """(holder type, holder) whose permits the document's lines may name."""
+def rows(doc: Document) -> list:
+    """The document's item lines."""
+    return doc.get(ITEMS.get(doc.doctype, "items")) or []
+
+
+def holder(doc: Document) -> tuple[str | None, str | None]:
+    """(holder type, holder) whose permits the document's lines may name; (None, None): anyone's."""
+    if doc.doctype in STOCK:
+        return None, None
     if doc.doctype in PURCHASE:
         return "Company", doc.get("company")
     if doc.doctype == "Quotation":
@@ -51,8 +70,9 @@ def holder(doc: Document) -> tuple[str, str | None]:
 
 
 def validate_lines(doc: Document, method: str | None = None) -> None:
-    """A line's permit must be submitted and belong to the document's holder: a data error, refused."""
-    names = {row.get(FIELD) for row in doc.get("items") or [] if row.get(FIELD)}
+    """A line's permit must be submitted and belong to the document's holder: a data error, refused.
+    On stock documents any submitted permit may be named."""
+    names = {row.get(FIELD) for row in rows(doc) if row.get(FIELD)}
     if not names:
         return
     party_type, party = holder(doc)
@@ -64,14 +84,14 @@ def validate_lines(doc: Document, method: str | None = None) -> None:
             fields=["name", "belge_no", "party_type", "party", "docstatus"],
         )
     }
-    for row in doc.get("items") or []:
+    for row in rows(doc):
         name = row.get(FIELD)
         if not name:
             continue
         permit = permits.get(name)
         if not permit or permit.docstatus != 1:
             frappe.throw(_("Satır {0}: {1} onaylanmış bir DİİB değil.").format(row.idx, name))
-        if (permit.party_type, permit.party) != (party_type, party):
+        if party_type and (permit.party_type, permit.party) != (party_type, party):
             frappe.throw(
                 _("Satır {0}: {1} numaralı DİİB {2} {3} adına; bu belgede yalnız {4} {5} adına bir DİİB seçilebilir.").format(
                     row.idx, permit.belge_no, _(permit.party_type), permit.party, _(party_type), party or "-"
@@ -79,43 +99,53 @@ def validate_lines(doc: Document, method: str | None = None) -> None:
             )
 
 
-def customer_line_codes(customer: str | None, items: set[str] | list[str]) -> dict[str, str]:
-    """Item -> its DİİB line code for ``customer`` from the item's Customer Items: the customer's
-    row first, else the row of the customer's group (rows without a code are skipped)."""
-    items = [item for item in items if item]
-    if not customer or not items:
+def permit_lines(pairs: set[tuple[str, str]]) -> dict[tuple[str, str], frappe._dict]:
+    """(permit, item) -> the permit's line for the item (``line_code``, ``tanim``)."""
+    pairs = {(permit, item) for permit, item in pairs if permit and item}
+    if not pairs:
         return {}
-    group = frappe.get_cached_value("Customer", customer, "customer_group")
-    holders = {"customer_name": customer, **({"customer_group": group} if group else {})}
-    rows = frappe.get_all(
-        "Item Customer Detail",
-        filters={"parenttype": "Item", "parent": ["in", items], LINE_CODE: ["is", "set"]},
-        or_filters=holders,
-        fields=["parent", "customer_name", LINE_CODE],
-        order_by="idx asc",
+    permits = sorted({permit for permit, _item in pairs})
+    items = sorted({item for _permit, item in pairs})
+    found = frappe.get_all(
+        PERMIT_LINE_ITEM,
+        filters={"parenttype": PERMIT_LINE, "item": ["in", items]},
+        fields=["parent", "item"],
     )
-    codes: dict[str, str] = {}
-    for row in sorted(rows, key=lambda r: r.customer_name != customer):  # the customer's own rows first
-        code = (row.get(LINE_CODE) or "").strip()
-        if code:
-            codes.setdefault(row.parent, code)
-    return codes
+    lines = {
+        line.name: line
+        for line in frappe.get_all(
+            PERMIT_LINE,
+            filters={"name": ["in", sorted({row.parent for row in found}) or [""]], "diib": ["in", permits]},
+            fields=["name", "diib", "line_code", "tanim"],
+        )
+    }
+    return {
+        (lines[row.parent].diib, row.item): lines[row.parent]
+        for row in found
+        if row.parent in lines and (lines[row.parent].diib, row.item) in pairs
+    }
 
 
 def fill_line_codes(doc: Document, method: str | None = None) -> None:
-    """Every sales line's code is the item's line code for the customer, or none."""
-    if doc.doctype not in SALES:
+    """Every line that names a permit gets the code and Tanım of the permit's line for its item."""
+    if doc.doctype not in SALES + PURCHASE + STOCK:
         return
-    rows = doc.get("items") or []
-    _party_type, customer = holder(doc)
-    codes = customer_line_codes(customer, {row.item_code for row in rows})
-    for row in rows:
-        setattr(row, LINE_CODE, codes.get(row.item_code))
+    lines = rows(doc)
+    found = permit_lines({(row.get(FIELD), row.get("item_code")) for row in lines})
+    for row in lines:
+        line = found.get((row.get(FIELD), row.get("item_code")))
+        setattr(row, TANIM, line.tanim if line else None)
+        if doc.doctype in SALES:
+            setattr(row, LINE_CODE, line.line_code if line else None)
+        elif line and not row.get(LINE_CODE_FIXED):
+            setattr(row, LINE_CODE, line.line_code)
 
 
 @frappe.whitelist()
-def line_code_for(item_code: str, customer: str) -> str | None:
-    """The item's DİİB line code for the customer, for the form (the server sets it again on save)."""
-    if not item_code or not frappe.has_permission("Item", "read", item_code):
+def line_for(diib: str, item_code: str) -> dict | None:
+    """The permit's line for the item (``line_code``, ``tanim``), for the form; the server sets the
+    same again on save."""
+    if not diib or not item_code or not frappe.has_permission("TR DIIB", "read", diib):
         return None
-    return customer_line_codes(customer, [item_code]).get(item_code)
+    line = permit_lines({(diib, item_code)}).get((diib, item_code))
+    return {"line_code": line.line_code, "tanim": line.tanim} if line else None

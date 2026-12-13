@@ -1,0 +1,167 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 16:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "diib",
+  "party_type",
+  "line_code",
+  "tanim",
+  "items",
+  "party",
+  "column_break_gtip",
+  "gtip",
+  "qty",
+  "uom"
+ ],
+ "fields": [
+  {
+   "fieldname": "diib",
+   "fieldtype": "Link",
+   "label": "DİİB",
+   "options": "TR DIIB",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "party_type",
+   "fieldtype": "Link",
+   "label": "DİİB Sahibi Türü",
+   "options": "DocType",
+   "fetch_from": "diib.party_type",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "line_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Satır Kodu",
+   "length": 11,
+   "reqd": 1,
+   "description": "11 hane, noktasız: 26206176013 (DİİB'de 26.2.06176.013).",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "tanim",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "DİİB Tanım",
+   "reqd": 1
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table MultiSelect",
+   "in_list_view": 1,
+   "label": "Kalemler",
+   "options": "TR DIIB Line Item",
+   "reqd": 1,
+   "description": "Bu satırın kapsadığı kendi kalemlerimiz; bir kalem bu DİİB'de yalnız bir satırda olabilir."
+  },
+  {
+   "fieldname": "party",
+   "fieldtype": "Dynamic Link",
+   "label": "DİİB Sahibi",
+   "options": "party_type",
+   "fetch_from": "diib.party",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_gtip",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gtip",
+   "fieldtype": "Data",
+   "label": "GTİP"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Miktar"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "Birim",
+   "options": "UOM"
+  }
+ ],
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-13 17:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Dahilde Isleme",
+ "name": "TR DIIB Line",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Purchase User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  }
+ ],
+ "sort_field": "line_code",
+ "sort_order": "ASC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "line_code",
+ "show_title_field_in_link": 1,
+ "search_fields": "tanim,diib",
+ "track_changes": 1,
+ "description": "DİİB'in bir satırı: kendi Satır Kodu ve DİİB Tanımı, kapsadığı kalemlerimizle. DİİB kapanana dek düzeltilebilir (2006/12 Md.19)."
+}
