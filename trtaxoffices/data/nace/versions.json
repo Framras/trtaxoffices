@@ -1,0 +1,20 @@
+[
+ {
+  "label": "V3.0",
+  "version_name": "NACE Rev.2.1-Altılı (V3.0)",
+  "tuik_id": 1530,
+  "valid_from": "",
+  "predecessor": "",
+  "current": 0,
+  "codes": 3202
+ },
+ {
+  "label": "2026",
+  "version_name": "NACE Rev.2.1-Altılı, 2026",
+  "tuik_id": 1709,
+  "valid_from": "2026-06-02",
+  "predecessor": "V3.0",
+  "current": 1,
+  "codes": 3188
+ }
+]

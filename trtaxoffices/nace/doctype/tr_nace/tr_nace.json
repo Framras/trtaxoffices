@@ -1,0 +1,154 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 13:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "code",
+  "level",
+  "version",
+  "column_break_state",
+  "disabled",
+  "standard_disabled",
+  "parent_nace",
+  "section_break_names",
+  "description",
+  "description_en",
+  "title",
+  "section_break_successors",
+  "successors"
+ ],
+ "fields": [
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Kod",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "level",
+   "fieldtype": "Select",
+   "label": "Düzey",
+   "options": "Kısım\nBölüm\nGrup\nSınıf\nAlt Sınıf",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "version",
+   "fieldtype": "Link",
+   "label": "Sürüm",
+   "options": "TR NACE Version",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_state",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Devre Dışı",
+   "in_standard_filter": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "standard_disabled",
+   "fieldtype": "Check",
+   "label": "Standart Dışı",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Standart Dışı: TÜİK'in güncel sürümünde yer almıyor (bu sürüm güncel değil). Kayıt silinmez; eski belgeler kodu korur."
+  },
+  {
+   "fieldname": "parent_nace",
+   "fieldtype": "Link",
+   "label": "Üst Kod",
+   "options": "TR NACE",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_names",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Tanım",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "description_en",
+   "fieldtype": "Small Text",
+   "label": "Tanım (İngilizce)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Başlık",
+   "hidden": 1,
+   "read_only": 1,
+   "length": 500
+  },
+  {
+   "fieldname": "section_break_successors",
+   "fieldtype": "Section Break",
+   "label": "Sonraki Sürümdeki Karşılığı",
+   "collapsible": 1,
+   "depends_on": "eval:(doc.successors || []).length"
+  },
+  {
+   "fieldname": "successors",
+   "fieldtype": "Table",
+   "label": "Yeni Kodlar",
+   "options": "TR NACE Successor",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "NACE",
+ "name": "TR NACE",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "All",
+   "share": 1
+  }
+ ],
+ "sort_field": "code",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "title",
+ "show_title_field_in_link": 1,
+ "search_fields": "code,description",
+ "in_create": 1,
+ "description": "TÜİK'in ekonomik faaliyet sınıflaması (NACE Rev.2.1-Altılı). Her sürümün kodları ayrı kayıttır; yeni sürüm eskisini silmez, Standart Dışı yapar.",
+ "show_name_in_global_search": 1
+}

@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 13:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "version_name",
+  "label",
+  "tuik_id",
+  "column_break_dates",
+  "valid_from",
+  "predecessor",
+  "is_current"
+ ],
+ "fields": [
+  {
+   "fieldname": "version_name",
+   "fieldtype": "Data",
+   "label": "Sürüm",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Kısa Ad",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "read_only": 1,
+   "description": "Kayıt adlarında kullanılır (2026:25.11.06); hiç değişmez."
+  },
+  {
+   "fieldname": "tuik_id",
+   "fieldtype": "Int",
+   "label": "TÜİK Sürüm No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_dates",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "label": "Yürürlük Tarihi",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "predecessor",
+   "fieldtype": "Link",
+   "label": "Önceki Sürüm",
+   "options": "TR NACE Version",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_current",
+   "fieldtype": "Check",
+   "label": "Güncel",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "NACE",
+ "name": "TR NACE Version",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "All",
+   "share": 1
+  }
+ ],
+ "sort_field": "valid_from",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:version_name",
+ "naming_rule": "By fieldname",
+ "title_field": "version_name",
+ "description": "TÜİK'in NACE Rev.2.1-Altılı (ulusal) sürümleri. trtaxoffices ile gelir; elle eklenmez.",
+ "in_create": 1
+}
