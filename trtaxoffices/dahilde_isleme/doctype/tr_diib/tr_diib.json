@@ -13,7 +13,18 @@
   "party_type",
   "party",
   "party_name",
+  "section_break_details",
+  "address",
+  "address_display",
+  "column_break_tax",
+  "vergi_dairesi",
   "tax_id",
+  "sektor",
+  "section_break_forecast",
+  "currency",
+  "ongorulen_ihracat",
+  "column_break_forecast",
+  "ongorulen_ithalat",
   "amended_from"
  ],
  "fields": [
@@ -60,7 +71,35 @@
    "fieldtype": "Data",
    "in_global_search": 1,
    "in_list_view": 1,
-   "label": "Hak Sahibi Adı",
+   "label": "Firma Ünvanı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_details",
+   "fieldtype": "Section Break",
+   "label": "Firma Bilgileri"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Link",
+   "label": "Adres",
+   "options": "Address"
+  },
+  {
+   "fieldname": "address_display",
+   "fieldtype": "Text Editor",
+   "label": "Adres Bilgisi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_tax",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vergi_dairesi",
+   "fieldtype": "Link",
+   "label": "Vergi Dairesi",
+   "options": "TR Tax Offices",
    "read_only": 1
   },
   {
@@ -68,6 +107,49 @@
    "fieldtype": "Data",
    "label": "Vergi No",
    "read_only": 1
+  },
+  {
+   "description": "TÜİK NACE bölümü (2 haneli), Bakanlığın DİİB listesindeki gibi.",
+   "fieldname": "sektor",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Sektör",
+   "options": "TR NACE"
+  },
+  {
+   "depends_on": "eval:doc.party_type==\"Company\"",
+   "fieldname": "section_break_forecast",
+   "fieldtype": "Section Break",
+   "label": "Öngörülen Tutarlar"
+  },
+  {
+   "default": "USD",
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Para Birimi",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.party_type==\"Company\"",
+   "fieldname": "ongorulen_ihracat",
+   "fieldtype": "Currency",
+   "label": "Öngörülen İhracat ($)",
+   "mandatory_depends_on": "eval:doc.party_type==\"Company\"",
+   "options": "currency"
+  },
+  {
+   "fieldname": "column_break_forecast",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.party_type==\"Company\"",
+   "fieldname": "ongorulen_ithalat",
+   "fieldtype": "Currency",
+   "label": "Öngörülen İthalat ($)",
+   "mandatory_depends_on": "eval:doc.party_type==\"Company\"",
+   "options": "currency"
   },
   {
    "fieldname": "amended_from",
@@ -82,7 +164,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-12 10:00:00.000000",
+ "modified": "2026-12-13 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Dahilde Isleme",
  "name": "TR DIIB",
