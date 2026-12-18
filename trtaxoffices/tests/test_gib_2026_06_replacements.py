@@ -43,7 +43,7 @@ class TestReplacementsPatch(IntegrationTestCase):
 				"territory": frappe.db.get_value("Territory", {"is_group": 0}),
 				"vergi_dairesi": OLD,
 			}
-		).insert()
+		).insert(ignore_mandatory=True)  # other apps' mandatory fields are not what is tested
 
 		with TemporaryDirectory() as tmp:
 			data = Path(tmp) / "replacements.json"
