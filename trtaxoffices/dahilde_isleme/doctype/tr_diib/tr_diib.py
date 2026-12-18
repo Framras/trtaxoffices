@@ -9,6 +9,8 @@ of its lines (``diib_line``), see ``trtaxoffices.dahilde_isleme.lines``."""
 
 from __future__ import annotations
 
+import re
+
 import frappe
 from frappe import _
 from frappe.contacts.doctype.address.address import get_default_address, render_address
@@ -23,6 +25,8 @@ from trtaxoffices.nace.sync import DIVISION  # Sektör: a NACE division, as the 
 HOLDERS = {"Customer": ("customer_name", "tax_id"), "Company": ("company_name", "tax_id")}
 # The holder's tax office (trtaxoffices' custom field on Customer and Company).
 TAX_OFFICE = "vergi_dairesi"
+# The number of a permit, 2026/D1-06176: its year and serial are in every line code (26.2.06176.013).
+PERMIT_NUMBER = re.compile(r"^20(\d{2})/\w+-(\d{1,5})$")
 # Forecast amounts: a permit issued to one of our own companies only.
 FORECASTS = ("ongorulen_ihracat", "ongorulen_ithalat")
 
@@ -83,6 +87,7 @@ class TRDIIB(Document):
                     )
                 )
             seen[line.line_code] = line.idx
+        self.warn_codes_of_another_permit()
         before = self.get_doc_before_save()
         if not before:
             return
@@ -94,6 +99,24 @@ class TRDIIB(Document):
                 _("Belge satırlarında kullanılan DİİB satırları silinemez: {0}.").format(
                     "; ".join(f"{removed[name]} ({', '.join(docs)})" for name, docs in sorted(used.items()))
                 )
+            )
+
+    def warn_codes_of_another_permit(self) -> None:
+        """A line code holds the year and serial of its permit: one copied from another permit is said,
+        not refused. A permit number written another way is not compared."""
+        number = PERMIT_NUMBER.match(self.belge_no or "")
+        if not number:
+            return
+        year, serial = number[1], number[2].zfill(5)
+        other = [line for line in self.get("lines") or [] if (line.line_code[:2], line.line_code[3:8]) != (year, serial)]
+        if other:
+            frappe.msgprint(
+                _("{0} numaralı DİİB'in satır kodlarında {1} ve {2} bulunur; şu satırların kodu başka bir DİİB'e ait görünüyor: {3}.").format(
+                    frappe.utils.escape_html(self.belge_no), year, serial,
+                    ", ".join(f"{line.idx} ({document_lines.dotted_line_code(line.line_code)})" for line in other),
+                ),
+                title=_("DİİB Satır Kodu"),
+                indicator="orange",
             )
 
     def set_holder_details(self) -> None:
