@@ -21,7 +21,7 @@ DİİB formundaki **Satırlar** tablosu. Her satır DİİB'deki bir madde tanım
 
 | Alan | Açıklama |
 | --- | --- |
-| **Satır Kodu** | 11 rakam: DİİB'de `26.2.06176.013` yazan kod `26206176013` olarak saklanır. Bir DİİB'de aynı kod bir kez olur |
+| **Satır Kodu** | 11 rakam: DİİB'de `26.2.06176.013` yazan kod `26206176013` olarak saklanır. Bir DİİB'de aynı kod bir kez olur. Koddaki yıl ve sayı (`26`, `06176`) Belge No ile (`2026/D1-06176`) uyuşmuyorsa kaydederken uyarı çıkar; kayıt engellenmez |
 | **DİİB Tanım** | DİİB'deki madde adı; faturada ve 702 notunda yazılır |
 | GTİP, Miktar, Birim | Bilgi için |
 
