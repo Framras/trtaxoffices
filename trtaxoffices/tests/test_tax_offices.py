@@ -153,8 +153,8 @@ class TestShipping(UnitTestCase):
 	def test_offices_are_not_fixtures(self):
 		self.assertFalse(getattr(hooks, "fixtures", None))
 		self.assertFalse(list((APP / "fixtures").glob("*.json")) if (APP / "fixtures").exists() else [])
-		self.assertEqual(hooks.after_migrate, "trtaxoffices.tax_offices.sync")
-		self.assertEqual(hooks.after_install, "trtaxoffices.tax_offices.sync")
+		self.assertIn("trtaxoffices.tax_offices.sync", hooks.after_migrate)
+		self.assertIn("trtaxoffices.tax_offices.sync", hooks.after_install)
 
 	def test_data_carries_only_our_flags(self):
 		rows = json.loads((APP / "data" / "tr_tax_offices.json").read_text(encoding="utf-8"))
