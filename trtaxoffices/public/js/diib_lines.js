@@ -35,6 +35,15 @@ function trtax_diib_holder(doc) {
 				query: "trtaxoffices.dahilde_isleme.lines.search_lines",
 				filters: { diib: locals[cdt][cdn].diib || "" },
 			}));
+			if (!TRTAX_SALES.includes(doctype)) return;
+			// Permit to permit: our own company's permit and one of its lines.
+			frm.set_query("seller_diib", table, (doc) => ({
+				filters: { docstatus: 1, party_type: "Company", party: doc.company || "" },
+			}));
+			frm.set_query("seller_diib_line", table, (doc, cdt, cdn) => ({
+				query: "trtaxoffices.dahilde_isleme.lines.search_lines",
+				filters: { diib: locals[cdt][cdn].seller_diib || "" },
+			}));
 		},
 	});
 });
@@ -63,6 +72,32 @@ function trtax_diib_line(frm, cdt, cdn) {
 		callback: (r) => apply(r.message),
 	});
 }
+
+// Our own permit's line on a sales line gives the seller's line code.
+function trtax_seller_diib_line(frm, cdt, cdn) {
+	const row = locals[cdt][cdn];
+	const apply = (line) =>
+		frappe.model.set_value(cdt, cdn, "gib_seller_diib_line_code", line ? line.line_code : "");
+	if (!row.seller_diib || !row.seller_diib_line) {
+		apply(null);
+		return;
+	}
+	frappe.call({
+		method: "trtaxoffices.dahilde_isleme.lines.line_for",
+		args: { diib: row.seller_diib, diib_line: row.seller_diib_line },
+		callback: (r) => apply(r.message),
+	});
+}
+
+["Quotation Item", "Sales Order Item", "Delivery Note Item", "Sales Invoice Item"].forEach((child) => {
+	frappe.ui.form.on(child, {
+		seller_diib(frm, cdt, cdn) {
+			// Another DİİB: its lines are other lines.
+			frappe.model.set_value(cdt, cdn, "seller_diib_line", "");
+		},
+		seller_diib_line: trtax_seller_diib_line,
+	});
+});
 
 [
 	"Quotation Item",
