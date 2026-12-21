@@ -37,6 +37,8 @@ Belge satırında önce **DİİB**, sonra o DİİB'in satırlarından biri (**D�
 | Satın Alma Siparişi, Alış İrsaliyesi, Alış Faturası | Şirketin onaylı DİİB'leri | Seçilen DİİB satırından gelir; satır seçilmezse elle yazılabilir. Gelen e-Faturadan gelen kod değiştirilemez ve DİİB'in aynı kodlu satırını kendisi seçer |
 | Stok Hareketi, Malzeme Talebi, Toplama Listesi | Herhangi bir onaylı DİİB (isteğe bağlı) | Seçilen DİİB satırından gelir; satır seçilmezse elle yazılabilir |
 
+**Belgeden belgeye teslim:** malı kendi DİİB'imiz kapsamında ürettiysek ve DİİB sahibi bir müşteriye yurt içinde satıyorsak, satış belgelerinin satırında müşterinin DİİB'inden sonra **Satıcı DİİB'i** (şirketimizin onaylı DİİB'i) ve **Satıcı DİİB Satırı** da seçilir; **Satıcı DİİB Satır Kodu** oradan gelir, elle yazılmaz. Alanlar satırda müşterinin DİİB'i seçilince görünür. Kendi DİİB'imiz yoksa ya da mal onun kapsamında değilse boş bırakılır.
+
 Alanlar her belgede aynı adlıdır; siparişten faturaya taşınır. DİİB'de bir satırın kodu ya da tanımı düzeltilirse belge satırı bir sonraki kayıtta yenisini alır.
 
 ## NACE faaliyet kodları (TR NACE)

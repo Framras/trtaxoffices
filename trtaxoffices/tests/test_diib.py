@@ -142,7 +142,11 @@ class TestLines(UnitTestCase):
                 # the permit's own line, chosen after the permit; no Item decides it
                 self.assertEqual((fields[lines.PERMIT_LINE_FIELD]["options"], fields[lines.PERMIT_LINE_FIELD]["insert_after"]), ("TR DIIB Line", "diib"))
                 self.assertEqual(fields["gib_diib_line_code"]["length"], 11)
+                self.assertEqual(lines.SELLER_FIELD in fields, ITEM_TABLES[doctype] in lines.SALES)
                 if ITEM_TABLES[doctype] in lines.SALES:  # only from the item: always read-only
+                    self.assertEqual((fields[lines.SELLER_FIELD]["options"], fields[lines.SELLER_LINE_FIELD]["options"]), ("TR DIIB", "TR DIIB Line"))
+                    seller_code = fields[lines.SELLER_LINE_CODE]
+                    self.assertEqual((seller_code["length"], seller_code["read_only"]), (11, 1))
                     self.assertEqual(fields["gib_diib_line_code"]["read_only"], 1)
                     self.assertNotIn(lines.LINE_CODE_FIXED, fields)
                 elif ITEM_TABLES[doctype] in lines.STOCK:  # optional and typed: no e-Fatura gives it
@@ -215,6 +219,15 @@ class TestLines(UnitTestCase):
         self._check(purchase, [{**permit, "party_type": "Company", "party": "Co"}])
         with self.assertRaises(frappe.ValidationError):
             self._check(purchase, [permit])
+
+    def test_the_sellers_permit_is_our_companys(self):
+        buyer = {"name": "D1", "belge_no": "2026/1", "party_type": "Customer", "party": "C1", "docstatus": 1}
+        ours = {"name": "S1", "belge_no": "2026/2", "party_type": "Company", "party": "Co", "docstatus": 1}
+        doc = frappe._dict(doctype="Sales Invoice", customer="C1", company="Co", items=[frappe._dict(idx=1, diib="D1", seller_diib="S1")])
+        self._check(doc, [buyer, ours])
+        for changed in ({"party": "Co2"}, {"party_type": "Customer", "party": "C1"}, {"docstatus": 0}):
+            with self.subTest(changed=changed), self.assertRaises(frappe.ValidationError):
+                self._check(doc, [buyer, {**ours, **changed}])
 
     def test_lines_without_permits_need_no_query(self):
         doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[frappe._dict(idx=1)])
@@ -299,6 +312,31 @@ class TestLineFromPermit(UnitTestCase):
         doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[frappe._dict(idx=1, item_code="I1", diib="D1", diib_line="L9")])
         with self.assertRaises(frappe.ValidationError):
             self._fill(doc)
+
+    def test_the_sellers_code_comes_only_from_our_permits_line(self):
+        found = {**self.LINES, "S1": [frappe._dict(name="SL1", line_code="26203000001", tanim="Braket")]}
+        doc = frappe._dict(doctype="Sales Invoice", customer="C1", items=[
+            frappe._dict(diib="D1", diib_line="L1", seller_diib="S1", seller_diib_line="SL1", gib_seller_diib_line_code="99999999999"),
+            frappe._dict(diib="D1", diib_line="L1", gib_seller_diib_line_code="99999999999"),  # typed: cleared
+            frappe._dict(seller_diib="S1", seller_diib_line="SL1"),  # no customer's permit: no permit to permit
+        ])
+        with patch.object(lines, "permit_lines", return_value=found):
+            lines.fill_line_codes(doc)
+            self.assertEqual([(r.seller_diib, r.seller_diib_line, lines.seller_line_code(r)) for r in doc["items"]], [
+                ("S1", "SL1", "26203000001"), (None, None, ""), (None, None, ""),
+            ])
+            self.assertEqual(doc["items"][0].gib_diib_line_code, "12345678901")
+            doc["items"][0].seller_diib_line = "L1"  # the customer's line, not ours
+            with self.assertRaises(frappe.ValidationError):
+                lines.fill_line_codes(doc)
+
+    def test_a_line_named_as_the_sellers_is_in_use(self):
+        def get_all(table, filters, **kwargs):
+            named = table == "Sales Invoice Item" and lines.SELLER_LINE_FIELD in filters
+            return [frappe._dict(parent="SI-1", seller_diib_line="SL1")] if named else []
+
+        with patch.object(lines, "item_tables", return_value=ITEM_TABLES), patch.object(frappe, "get_all", side_effect=get_all):
+            self.assertEqual(list(lines.lines_in_use(["SL1"])), ["SL1"])
 
     def test_purchase_and_stock_lines_keep_a_typed_or_received_code(self):
         for doctype, table in (("Purchase Invoice", "items"), ("Stock Entry", "items"), ("Pick List", "locations")):
